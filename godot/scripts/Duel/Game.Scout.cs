@@ -12,7 +12,7 @@ public partial class Game
         // With `--fine` it writes down the whole floor, twice a yard: how high it is, and where something stands in the way of a body.
         if (Main.Has("--fine"))
         {
-            const float cell = .5f; int n = (int)(62 / cell); var text = new System.Text.StringBuilder(); Vector3[] ways = [.. Enumerable.Range(0, 8).Select(i => new Vector3(MathF.Sin(i * Mathf.Pi / 4), 0, MathF.Cos(i * Mathf.Pi / 4)))];
+            const float cell = .5f; int n = (int)(Main.Number("--half", 62) / cell); var text = new System.Text.StringBuilder(); Vector3[] ways = [.. Enumerable.Range(0, 8).Select(i => new Vector3(MathF.Sin(i * Mathf.Pi / 4), 0, MathF.Cos(i * Mathf.Pi / 4)))];
             for (int z = -n; z <= n; z++) { for (int x = -n; x <= n; x++) { var p = mid + new Vector3(x * cell, 0, z * cell); float? y = Floor(p + Vector3.Up * 3.2f, 9); if (y is not { } h) { text.Append("x "); continue; } var foot = p with { Y = h }; int shut = 0; foreach (float up in new[] { .7f, 1.5f }) foreach (var w in ways) if (Ray(foot + Vector3.Up * up, foot + Vector3.Up * up + w * .55f) is not null) shut++; text.Append(FormattableString.Invariant($"{h - mid.Y:0.00}{(shut > 0 ? "w" : "")} ")); } text.Append('\n'); if (z % 20 == 0) await Frame(); }
             System.IO.File.WriteAllText($"{Main.Work}/world/{Realm.Name}/floor.txt", text.ToString()); GD.Print("[scout] floor written"); return;
         }

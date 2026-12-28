@@ -76,6 +76,7 @@ public static class VanillaWorldMaterials
         RenderingServer.GlobalShaderParameterAdd("wow_room_local",RenderingServer.GlobalShaderParameterType.Bool,false);
         RenderingServer.GlobalShaderParameterAdd("wow_room_focus",RenderingServer.GlobalShaderParameterType.Float,-100000f);
         RenderingServer.GlobalShaderParameterAdd("wow_dungeon_light",RenderingServer.GlobalShaderParameterType.Float,0f);
+        RenderingServer.GlobalShaderParameterAdd("wow_room_soft",RenderingServer.GlobalShaderParameterType.Float,0f);
         RenderingServer.GlobalShaderParameterAdd("wow_cut_encounter",RenderingServer.GlobalShaderParameterType.Vec4,Vector4.Zero);
         RenderingServer.GlobalShaderParameterAdd("wow_cut_feet",RenderingServer.GlobalShaderParameterType.Vec4,new Vector4(0,0,0,-1));
         RenderingServer.GlobalShaderParameterAdd("wow_cut_floor",RenderingServer.GlobalShaderParameterType.Vec4,new Vector4(0,1,0,0));

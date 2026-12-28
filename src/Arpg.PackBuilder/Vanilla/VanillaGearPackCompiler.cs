@@ -94,7 +94,7 @@ public sealed class VanillaGearPackCompiler
                             entry["layers"]![sex + "/" + element] = id;
                         }
                     }
-                if (item.Slot is AssetGearSlot.Head or AssetGearSlot.Shoulder or AssetGearSlot.MainHand or AssetGearSlot.OffHand && row.HasModel)
+                if (item.Slot is AssetGearSlot.Head or AssetGearSlot.Shoulder or AssetGearSlot.MainHand or AssetGearSlot.OffHand or AssetGearSlot.Ranged && row.HasModel)
                 {
                     int variants = item.Slot == AssetGearSlot.Head ? 20 : 1;
                     for (int v = 0; v < variants; v++)
@@ -107,13 +107,14 @@ public sealed class VanillaGearPackCompiler
                         string suffix = item.Slot == AssetGearSlot.Head ? "_" + RaceCodes[v / 2] + (v % 2 == 0 ? "M" : "F") : "";
                         string path = $@"Item\ObjectComponents\{folder}\{stem}{suffix}.m2";
                         byte[]? bytes = Read(path);
-                        if (bytes is null && item.Slot == AssetGearSlot.Head)
+                        // Legends: a few variants in the client are files without a mesh. They are treated as missing, and the other sex of the same people comes first.
+                        if (item.Slot == AssetGearSlot.Head && (bytes is null || M2Reader.Parse(bytes) is null))
                         {
                             // Same source display fallback as MSUI LegacyArmorImporter.BuildHelmVariants.
-                            foreach (string candidateSuffix in RaceCodes.SelectMany(code => new[] { code + "M", code + "F" }))
+                            foreach (string candidateSuffix in RaceCodes.SelectMany(code => new[] { code + "M", code + "F" }).Prepend(RaceCodes[v / 2] + (v % 2 == 0 ? "F" : "M")))
                             {
                                 string candidate = $@"Item\ObjectComponents\{folder}\{stem}_{candidateSuffix}.m2";
-                                if (Read(candidate) is not { } available) continue;
+                                if (Read(candidate) is not { } available || M2Reader.Parse(available) is null) continue;
                                 bytes = available; Console.WriteLine($"[gear-compat] {item.Id}: {suffix} uses source variant {candidateSuffix}"); break;
                             }
                         }

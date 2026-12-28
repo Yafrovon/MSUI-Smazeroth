@@ -1,4 +1,5 @@
 using System.Numerics;
+using Legends.Core;
 namespace Legends.Duel;
 
 /// <summary>
@@ -12,7 +13,7 @@ public sealed class Brain(Duelist me, float skill, int seed)
     float Liked => me.Kit.Caster ? 7.5f : 2.6f;
     public void Tick(float dt)
     {
-        var b = me.Bout; if (b.Phase != Phase.Fight) { me.Wish = default; me.WantGuard = false; return; } var to = foe.Pos - me.Pos; float far = MathF.Max(.01f, to.Length()); var way = to / far; var across = new Vector2(-way.Y, way.X) * side; sideLeft -= dt; wait -= dt; think -= dt; planLeft -= dt; guard -= dt; press -= dt; runLeft -= dt; urge += dt * (.35f + .25f * skill);
+        var b = me.Bout; if (b.Phase != Phase.Fight) { me.Wish = default; me.WantGuard = false; return; } var to = foe.Pos - me.Pos; float far = MathF.Max(.01f, to.Length()); var way = to / far; /* From somebody large one stands as far as the body is wide. */ far = MathF.Max(.01f, far - (foe.Girth - Feel.Body)); var across = new Vector2(-way.Y, way.X) * side; sideLeft -= dt; wait -= dt; think -= dt; planLeft -= dt; guard -= dt; press -= dt; runLeft -= dt; urge += dt * (.35f + .25f * skill);
         if (sideLeft <= 0) { sideLeft = Between(.5f, 1.7f); if (Chance(.55f)) side = -side; if (b.Stage.Room(me.Pos, out var off) < 4) side = Vector2.Dot(across, off) < 0 ? -side : side; } if (foe.Now != seen || foe.Blow != seenBlow || foe.Run != seenRun) { seen = foe.Now; seenBlow = foe.Blow; seenRun = foe.Run; seenAt = b.Total; judged = false; } float since = b.Total - seenAt;
 
         // ───────────── out of somebody's hands ─────────────
@@ -28,13 +29,15 @@ public sealed class Brain(Duelist me, float skill, int seed)
         if (b.Drops.FirstOrDefault(d => d.By == foe && Vector2.Distance(d.At, me.Pos) < d.What.Wide + .4f && !shots.Contains(-d.Id)) is { } drop) { shots.Add(-drop.Id); if (Chance(Wit)) { if (me.Dodges >= 1 && Chance(.6f)) { me.Wish = across; me.Press("D"); return; } guard = drop.Left + .12f; } }
         if (shots.Count > 200) shots.Clear();
 
+        if (b.Floors.Count > 0 && Flee(b, dt)) return;
+
         // ───────────── a string that has begun goes on ─────────────
         if (me.Now == Act.Attack && plan.Length > 0 && plan is not ("D" or "J")) { if (me.Touched || me.Blow!.Way is Way.Shot or Way.Fall or Way.Rush || Chance(.5f * dt * 60 * .04f)) { if (press <= 0 && me.Clock > me.Blow!.Lead * .6f) { string k = plan[..1]; plan = plan[1..]; press = .09f; if (k is "S" or "T") { me.WantGuard = true; me.Press(k == "S" ? "L" : "H"); me.WantGuard = false; } else me.Press(k); } } }
         // A blow that has met something may lead into a big one.
         if (me.Now == Act.Attack && me.Touched && foe.Now is Act.Hurt or Act.Flying && me.Now == Act.Attack && me.Touched && met != me.Met) { met = me.Met; if (Best(far, true) is { } great && Chance(.22f + .16f * skill)) { plan = ""; me.Press(great); return; } }
 
         // ───────────── moving ─────────────
-        float gap = far - (Liked + reach); Vector2 wish = way * Math.Clamp(gap * .8f, -1, 1) + across * (MathF.Abs(gap) < 2 ? .95f : .45f); if (foe.Now is Act.Down or Act.Rising) wish = across * .8f + way * Math.Clamp((far - 3.2f) * .5f, -1, 1); float room = b.Stage.Room(me.Pos, out var free); if (room < 3.5f) wish += free * (3.5f - room) * .8f; bool sees = b.Stage.Sees(me.Pos, foe.Pos, .3f); if (!sees) wish = Around(b.Stage, way); if (runLeft > 0) wish = run; if (guard > 0) wish *= .5f; me.Wish = wish.LengthSquared() > 1 ? Vector2.Normalize(wish) : wish;
+        float gap = far - (Liked + reach); Vector2 wish = way * Math.Clamp(gap * .8f, -1, 1) + across * (MathF.Abs(gap) < 2 ? .95f : .45f); if (foe.Now is Act.Down or Act.Rising) wish = across * .8f + way * Math.Clamp((far - 3.2f) * .5f, -1, 1); float room = b.Stage.Room(me.Pos, out var free); if (room < 3.5f) wish += free * (3.5f - room) * .8f; bool sees = foe.Boss is { Fixed: true } || b.Stage.Sees(me.Pos, foe.Pos, .3f); if (!sees) wish = Around(b.Stage, way); if (runLeft > 0) wish = run; if (guard > 0) wish *= .5f; me.Wish = wish.LengthSquared() > 1 ? Vector2.Normalize(wish) : wish;
         if (guard > 0 || think > 0 || me.Now != Act.Free || wait > 0 || !sees && far > 3) return; think = Between(.05f, .13f); if (me.Air) { if (far < 3.4f && Chance(.5f)) { plan = Chance(.5f) ? "L" : ""; me.Press(Chance(.55f) ? "H" : "L"); } return; }
 
         // ───────────── attacking ─────────────
@@ -45,6 +48,22 @@ public sealed class Brain(Duelist me, float skill, int seed)
         if (far < 4.0f) { string[] near = me.Kit.Caster ? ["LH", "LLH", "S", "HH", "LLL", "LLLH", "H"] : ["LLL", "LH", "LLH", "LLLH", "HH", "LLL", "LH", "S", "LLLH"]; Do(near[dice.Next(near.Length)]); urge = Between(-.45f, .1f) + .1f * skill; return; }
         if (me.Kit.Caster) { if (far > 4) { string[] afar = ["LLL", "LLL", "LLLH", "T", "L", "LL", "LH", "M"]; Do(afar[dice.Next(afar.Length)]); urge = Between(-.5f, .05f) + .1f * skill; } }
         else if (far < 17) { float p = dice.NextSingle(); if (p < .26f) Do(Chance(.6f) ? "MLLL" : "MLH"); else if (p < .42f) Do("T"); else if (p < .5f && me.Class is "Shaman" or "Paladin" && far < 9) Do("H" + (Chance(.5f) ? "H" : "")); else if (p < .58f) { me.Wish = way; me.Press("J"); plan = ""; } else reach = Between(-.6f, .4f); urge = Between(-.3f, .15f); }
+    }
+    float fled; Vector2 flight;
+    /// <summary>Out of the dangerous places on the floor, to the nearest one that stays free. Over a wave it jumps, and when there is no time left it rolls.</summary>
+    bool Flee(Bout b, float dt)
+    {
+        fled -= dt; /* How early it leaves depends on how far the way out can be. */ static float Ahead_(Blaze f) => f.Patch.Figure switch { Figure.Haven => 2.3f, Figure.Tiles => 1.3f, _ => f.Patch.Gap > 0 ? 1.5f : f.Patch.Follows ? 1.6f : .85f };
+        /* A low wave is nothing to run from: whoever runs along with it stays in it longest. One jumps, towards it. */ static bool Low(Blaze f) => f.Patch.Figure == Figure.Wave && !f.Patch.High;
+        if (b.Floors.FirstOrDefault(f => f.By == foe && Low(f) && !f.Passed && f.Bad(me.Pos, .22f)) is { } wave)
+        {
+            me.WantGuard = false; me.Wish = Vector2.Normalize(wave.At - me.Pos) * .5f; if (me.Now is Act.Attack or Act.Super) { if (me.Dodges >= 1 && wave.Bad(me.Pos, .1f)) me.Press("D"); } else if (!me.Air) me.Press("J"); return true;
+        }
+        bool Bad(Vector2 p, float soon) => b.Floors.Any(f => f.By == foe && !Low(f) && f.Clock > Late * .8f && f.Bad(p, soon));
+        if (b.Floors.FirstOrDefault(f => f.By == foe && f.Patch.Follows && f.Clock > Late && Vector2.Distance(f.At, me.Pos) < f.Patch.Reach + 2.4f) is { } near) { var away = Vector2.Normalize(me.Pos - near.At); if (b.Stage.Room(me.Pos + away * 2, out var inward) < .5f) away = Vector2.Normalize(new Vector2(-away.Y, away.X) * side + inward * .4f); me.WantGuard = false; me.Wish = away; if (me.Dodges >= 1 && near.Bad(me.Pos, .1f)) me.Press("D"); return true; }
+        if (!b.Floors.Any(f => f.By == foe && !Low(f) && f.Clock > Late * .8f && f.Bad(me.Pos, Ahead_(f)))) { if (fled > 0) { me.Wish = flight; return true; } return false; }
+        if (fled <= 0) { float best = 1e9f; for (int i = 0; i < 24; i++) foreach (float d in new[] { 1.8f, 3.6f, 5.4f, 7.5f, 10 }) { float a = i * MathF.PI / 12; var w = new Vector2(MathF.Sin(a), MathF.Cos(a)); var p = me.Pos + w * d; if (b.Stage.Room(p, out _) < .3f || Vector2.Distance(p, foe.Pos) < foe.Girth + .8f || Bad(p, d / 8 + .7f)) continue; float c = d + (Vector2.Distance(p, foe.Pos) - foe.Girth) * .12f; if (c < best) { best = c; flight = w; } } if (best > 1e8f) flight = Vector2.Normalize(me.Pos - foe.Pos); fled = .14f; }
+        me.WantGuard = false; me.Wish = flight; if (me.Dodges >= 1 && Bad(me.Pos, .16f)) me.Press("D"); return true;
     }
     /// <summary>The way around whatever stands between the two, on the shorter side.</summary>
     Vector2 Around(Stage stage, Vector2 way)

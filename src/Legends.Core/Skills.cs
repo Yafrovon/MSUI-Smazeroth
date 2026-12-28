@@ -113,7 +113,8 @@ public static class Skills
         new("Power Infusion", Form.Self, School.Holy, 20, 60, 0, 0, 0, .06f, .18f, Raise, "Cast, strike and run a quarter faster for 14 seconds.") { Lasts = 14, Mark = "haste", Amount = .25f },
     ];
     static readonly Dictionary<string, Skill[]> all = new() { ["Warrior"] = Warrior, ["Paladin"] = Paladin, ["Mage"] = Mage, ["Shaman"] = Shaman, ["Priest"] = Priest };
-    public static Skill[] Of(string hero) => all[hero]; public static Skill? Find(string hero, string name) => all[hero].FirstOrDefault(s => s.Name == name);
+    public static Skill[] Of(string hero) => all[hero]; /// <summary>A skill of a class. A boss has none of its own.</summary>
+    public static Skill? Find(string hero, string name) => all.TryGetValue(hero, out var l) ? l.FirstOrDefault(s => s.Name == name) : null;
 }
 
 /// <summary>One step of the ordinary attack. `Lift` throws light enemies into the air, `Hits` strikes several times, `Slam` comes down from a jump.</summary>

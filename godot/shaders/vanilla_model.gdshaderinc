@@ -1,5 +1,6 @@
 global uniform float wow_stream_time;
 global uniform float wow_dungeon_light;
+global uniform float wow_room_soft; // how far the light painted into a building is held back where it would burn out
 #include "res://shaders/interior_cut.gdshaderinc"
 #include "res://shaders/fx_light.gdshaderinc"
 // Per-actor combat feedback (scripts/Vfx/ActorFeedback.cs): hit flash, status tint, death dissolve.
@@ -79,7 +80,7 @@ void fragment() {
     if (use_vertex_color && wmo_batch==0) texel *= COLOR;
     vec3 n = normalize(world_normal);
     vec3 light = wow_diffuse * max(dot(n, wow_sun), 0.0) + wow_ambient * mix(0.62, 1.0, n.y * 0.5 + 0.5);
-    if(wmo_batch>0){light=wow_ambient+wow_diffuse*max(dot(n,wow_sun),0.0);vec3 baked=COLOR.rgb*2.0;if(wmo_batch==1)light=mix(baked,light,COLOR.a);else if(wmo_batch==2)light=mix(baked,light+baked,COLOR.a);}
+    if(wmo_batch>0){light=wow_ambient+wow_diffuse*max(dot(n,wow_sun),0.0);vec3 baked=COLOR.rgb*2.0;float peak=max(baked.r,max(baked.g,baked.b));if(wow_room_soft>0.0&&peak>0.5){float soft=0.5+0.42*(1.0-exp(-(peak-0.5)*1.5));vec3 held=baked*(soft/peak);held=mix(held,vec3(dot(held,vec3(0.3,0.59,0.11))),0.22*smoothstep(0.5,1.6,peak));baked=mix(baked,held,wow_room_soft);}if(wmo_batch==1)light=mix(baked,light,COLOR.a);else if(wmo_batch==2)light=mix(baked,light+baked,COLOR.a);}
     vec3 lit = texel.rgb * (unlit ? vec3(1.0) : light);
     if (!unlit) lit += texel.rgb * fx_lighting(world_position, n);
 #ifdef FX_ACTOR

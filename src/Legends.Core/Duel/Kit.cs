@@ -1,8 +1,8 @@
 using Legends.Core;
 namespace Legends.Duel;
 
-/// <summary>How an attack reaches the other one. Swing: with the weapon. Round: all around. Shot: flies. Fall: comes down where the other one stood. Cone: along the ground before the hero. Rush: carries the hero there. Slip: at once somewhere else.</summary>
-public enum Way { Swing, Round, Shot, Fall, Cone, Rush, Slip }
+/// <summary>How an attack reaches the other one. Swing: with the weapon. Round: all around. Shot: flies. Fall: comes down where the other one stood. Cone: along the ground before the hero. Rush: carries the hero there. Slip: at once somewhere else. Floor: the ground itself, only for bosses.</summary>
+public enum Way { Swing, Round, Shot, Fall, Cone, Rush, Slip, Floor }
 
 /// <summary>
 /// One attack. `Lead` is the time until it arrives and `Rest` what comes after it. `Damage` counts in hundredths of a full bar.
@@ -13,13 +13,15 @@ public sealed record Attack(string Name, Way Way, float Lead, float Rest, float 
     public float Stun = .36f, Push = 3, Up, Away, Lunge, Speed = 30, Wide = .4f, Delay, High = 3, Hold; public int Count = 1; public float Gap = .1f; public bool Heavy, Slam, Raised, Low;
     /// <summary>What it takes out of a guard, and how much of the damage comes through one.</summary>
     public float Crush = 9, Chip; /// <summary>One of WoW's spells: its picture, its colour and its sound.</summary>
-    public string? Spell; public bool End => Spell is not null; public float Long => Lead + Rest;
+    public string? Spell; /// <summary>For bosses: what the ground does, what it is made of, and whether the body goes on walking meanwhile.</summary>
+    public Patch[]? Ground; public School School; public bool Walks; public bool End => Spell is not null; public float Long => Lead + Rest;
 }
 
 /// <summary>Everything a class can do. The strings are those of the game this came from: light and heavy in a row, and one of WoW's spells at the end.</summary>
 public sealed class Kit
 {
-    public readonly string Class; public readonly Dictionary<string, Attack> Strings = []; public float Pace = 1, Tough = 1, Might = 1, Quick = 1; public bool Caster, Shield; public string[] Grab = ["AttackUnarmed", "Attack1H"];
+    public readonly string Class; public readonly Dictionary<string, Attack> Strings = []; public float Pace = 1, Tough = 1, Might = 1, Quick = 1; /// <summary>How much harder it strikes something very large. Whoever fights from afar has fewer openings there than close up.</summary>
+    public float Siege = 1; public bool Caster, Shield; public string[] Grab = ["AttackUnarmed", "Attack1H"];
     Kit(string cls) => Class = cls;
     static readonly Dictionary<string, Kit> all = []; public static readonly string[] Classes = ["Warrior", "Paladin", "Shaman", "Priest", "Mage"];
     public static Kit Of(string cls) { lock (all) return all.TryGetValue(cls, out var k) ? k : all[cls] = Make(cls); }
@@ -30,6 +32,8 @@ public sealed class Kit
     {
         bool bolt = s.Bolts > 0; return new(name, bolt ? Way.Shot : s.Round ? Way.Round : Way.Swing, s.Lead, s.Rest, damage, bolt ? 26 : s.Range, s.Arc, s.Clip) { Heavy = s.Heavy, Lunge = s.Lunge, Stun = bolt ? .27f : s.Heavy ? .52f : .37f, Push = bolt ? 2 : s.Heavy ? 7 : 3, Crush = bolt ? 5 : s.Heavy ? 24 : 9, Slam = s.Slam, Speed = 27, Count = bolt ? s.Bolts : 1, Chip = bolt ? .12f : 0 };
     }
+    /// <summary>A boss has no strings. Its moves are in `Bosses`.</summary>
+    public static Kit For(Boss b, float might) => new(b.Name) { Pace = b.Pace, Might = might, Tough = 1 };
     void Weapon(Dictionary<string, Step> s, float light, float heavy)
     {
         Attack P(string path, float damage) { var a = Plain(s[path].Name, s[path], damage, Caster); return a with { Lead = a.Lead * Quick, Rest = a.Rest * Quick }; } Strings["L"] = P("L", light); Strings["LL"] = P("LL", light * 1.1f); Strings["LLL"] = P("LLL", light * 1.2f); Strings["H"] = P("H", heavy) with { Stun = .55f }; Strings["aL"] = P("aL", light) with { Stun = .40f }; Strings["aLL"] = P("aLL", light * 1.1f) with { Stun = .40f, Count = 1 };
@@ -75,7 +79,7 @@ public sealed class Kit
                 k.End("M", "Ghost Wolf", Way.Rush, .07f, .26f, 5, 18, 60, Bash, a => a with { Speed = 32, Push = 4, Stun = .60f }); break;
             // Strong from afar. Close up the staff has to make room.
             case "Priest":
-                k.Caster = true; k.Pace = 1.0f; k.Tough = .90f; k.Might = .90f; k.Weapon(Combos.Staff, 2.5f, 6);
+                k.Caster = true; k.Siege = 1.45f; k.Pace = 1.0f; k.Tough = .90f; k.Might = .90f; k.Weapon(Combos.Staff, 2.5f, 6);
                 k.End("LLL", "Smite", Way.Fall, .16f, .30f, 5.5f, 24, 0, Cast, a => a with { Delay = .10f, Wide = 1.5f, Push = 7, Stun = .48f });
                 k.End("LH", "Mind Blast", Way.Fall, .15f, .28f, 5, 16, 0, Cast, a => a with { Delay = .10f, Wide = 1.4f, Up = 10, Away = 1 });
                 k.End("LLH", "Holy Nova", Way.Round, .30f, .36f, 7, 6, 360, Raise, a => a with { Up = 6.5f, Away = 9, High = 3, Raised = true });
@@ -85,7 +89,7 @@ public sealed class Kit
                 k.End("T", "Shadow Word: Pain", Way.Cone, .20f, .34f, 5.5f, 12, 46, Cast, a => a with { High = .9f, Low = true, Push = 3, Stun = .56f });
                 k.End("M", "Fade", Way.Slip, .03f, .14f, 0, 10, 0, Cast, a => a with { Heavy = false }); break;
             default:
-                k.Caster = true; k.Pace = 1.02f; k.Tough = .85f; k.Might = .86f; k.Weapon(Combos.Staff, 2.5f, 6);
+                k.Caster = true; k.Siege = 1.5f; k.Pace = 1.02f; k.Tough = .85f; k.Might = .86f; k.Weapon(Combos.Staff, 2.5f, 6);
                 k.End("LLL", "Fireball", Way.Shot, .16f, .30f, 5.5f, 28, 0, Cast, a => a with { Speed = 25, Wide = .6f, Push = 7, Stun = .48f });
                 k.End("LH", "Fire Blast", Way.Fall, .12f, .28f, 5, 15, 0, Cast, a => a with { Delay = .06f, Wide = 1.4f, Up = 10, Away = 1 });
                 k.End("LLH", "Arcane Explosion", Way.Round, .30f, .36f, 7, 6, 360, Raise, a => a with { Up = 6.5f, Away = 9, High = 3, Raised = true });

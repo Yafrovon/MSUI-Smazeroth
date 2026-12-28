@@ -11,6 +11,7 @@ using var client = new MpqMount(args[1]);
 switch (args[0])
 {
     case "arena": ArenaGear.Write(client, args[2]); break;
+    case "campaign": ArenaGear.Campaign(client, args[2]); break;
     case "bodies": await Bodies.Bake(client, Path.GetFullPath(args[2]), args[3..]); break;
     case "files":
         Directory.CreateDirectory(args[2]); int found = 0; var missing = new List<string>();

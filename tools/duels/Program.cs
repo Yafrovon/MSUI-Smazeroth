@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using Legends.Duel;
 
 // Plays fights without any picture. `duels [fights per pair] [skill]` prints who wins, how long a round takes and what hits. `duels supers` prints how long every big moment takes. `duels moves Warrior` prints what a class uses.
-string[] classes = Kit.Classes; if (args is ["supers", ..]) { Supers_(); return; } if (args is ["trace", var tn]) { Trace(int.Parse(tn)); return; } if (args is ["find", ..]) { Find(args[1], args[2], args[3], args[4], args.Length > 5 ? int.Parse(args[5]) : 400); return; } if (args is ["parade", ..]) { Parade_(args[1], args[2], args.Length > 3 ? int.Parse(args[3]) : 400, args.Length > 4 ? float.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture) : 50); return; } if (args is ["skills"]) { Skills_(); return; } int many = args.Length > 0 && int.TryParse(args[0], out int n) ? n : 60; float skill = args.Length > 1 ? float.Parse(args[1]) : 1.4f; string? look = args is [.., "moves", var who] ? who : null;
+string[] classes = Kit.Classes; if (args is ["boss", ..]) { Bosses_(args.Length > 1 ? args[1] : "all", args.Length > 2 ? int.Parse(args[2]) : 60, args.Length > 3 ? float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 1); return; } if (args is ["supers", ..]) { Supers_(); return; } if (args is ["trace", var tn]) { Trace(int.Parse(tn)); return; } if (args is ["find", ..]) { Find(args[1], args[2], args[3], args[4], args.Length > 5 ? int.Parse(args[5]) : 400); return; } if (args is ["parade", ..]) { Parade_(args[1], args[2], args.Length > 3 ? int.Parse(args[3]) : 400, args.Length > 4 ? float.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture) : 50); return; } if (args is ["skills"]) { Skills_(); return; } int many = args.Length > 0 && int.TryParse(args[0], out int n) ? n : 60; float skill = args.Length > 1 ? float.Parse(args[1]) : 1.4f; string? look = args is [.., "moves", var who] ? who : null;
 var wins = new ConcurrentDictionary<(string, string), int>(); var broken = new ConcurrentDictionary<(string, string), int>(); var pressed = new ConcurrentDictionary<(string, string, string), (int, float)>(); var rounds = new ConcurrentBag<float>(); var used = new ConcurrentDictionary<(string, string), (int Tried, int Met, float Damage)>(); int times = 0, stuck = 0; float idle = 0, all = 0, away = 0; int tried = 0, met = 0, warded = 0, dodged = 0; var best = new ConcurrentBag<(int N, float D)>(); var gate = new object();
 var pairs = from a in classes from b in classes where string.CompareOrdinal(a, b) <= 0 from i in Enumerable.Range(0, many) select (a, b, i); Parallel.ForEach(pairs, p =>
 {
@@ -47,4 +47,24 @@ static void Parade_(string a, string c, int many, float power)
 static void Skills_()
 {
     foreach (var (low, high) in new[] { (.45f, 1f), (1f, 1.6f), (.45f, 1.6f) }) { int won = 0, all = 0; Parallel.For(0, 400, new ParallelOptions { MaxDegreeOfParallelism = 16 }, i => { string a = Kit.Classes[i % 5], c = Kit.Classes[i / 5 % 5]; var x = new Duelist(0, Kit.Of(a)); var y = new Duelist(1, Kit.Of(c)); var b = new Bout(x, y) { IntroTime = .1f, FallenTime = .1f }; var bx = new Brain(x, low, i * 3 + 1); var by = new Brain(y, high, i * 5 + 2); int n = 0; while (b.Phase != Phase.Over && n++ < 60 * 400) { bx.Tick(Bout.Step); by.Tick(Bout.Step); b.Tick(); } if (b.Winner is null) return; Interlocked.Increment(ref all); if (b.Winner == y) Interlocked.Increment(ref won); }); Console.WriteLine($"skill {high} against {low}: wins {100f * won / all:0}% of {all}"); }
+}
+
+// Every class against a boss, moved by the same test player as in the duels: how often it wins, how long it takes, and what the boss strikes with. `duels boss herod 60 1`.
+static void Bosses_(string key, int many, float skill)
+{
+    foreach (var boss in Bosses.All.Where(b => b.Ready && (key == "all" || b.Key == key)))
+    {
+        Console.WriteLine($"== {boss.Name}, {boss.Bars:0.0} bars"); var struck = new ConcurrentDictionary<string, (int Tried, int Met, float Damage)>(); foreach (string cls in Kit.Classes)
+        {
+            var times = new ConcurrentBag<float>(); int won = 0, stuck = 0, broken = 0; float left = 0, still = 0, all = 0; object gate = new();
+            Parallel.For(0, many, seed =>
+            {
+                var a = new Duelist(0, Kit.Of(cls)); /* in the armour one has by then */ a.Force = 1 + .10f * (boss.Act - 1); a.Takes = 1 / (1 + .055f * (boss.Act - 1)); var b = new Duelist(1, boss); var bout = new Bout(a, b, Stage.Of(boss.Realm)) { Goal = 1, Endless = true, IntroTime = .1f, FallenTime = .1f }; var me = new Brain(a, skill, seed * 7 + 1); var it = new Overlord(b, 1, seed * 13 + 5); int crack = 0; bout.Heard = e => { if (e.What == What.Cracks && e.Who == b) crack++; }; int n = 0;
+                while (bout.Phase != Phase.Over && n++ < 60 * 420) { me.Tick(Bout.Step); it.Tick(Bout.Step); bout.Tick(); if (float.IsNaN(a.Pos.X) || float.IsNaN(b.Pos.X)) throw new Exception($"{boss.Name} against {cls}, seed {seed}: somebody is nowhere"); lock (gate) { all++; if (b.Now == Act.Free) still++; } }
+                if (bout.Winner is null) { Interlocked.Increment(ref stuck); return; } times.Add(n / 60f); lock (gate) { broken += crack; if (bout.Winner == a) { won++; left += a.Health; } } foreach (var (k, u) in b.Used) struck.AddOrUpdate(k, u, (_, x) => (x.Tried + u.Tried, x.Met + u.Met, x.Damage + u.Damage));
+            });
+            var t = times.Order().ToArray(); Console.WriteLine($"  {cls,-8} wins {100f * won / many,4:0}%  middle {(t.Length > 0 ? t[t.Length / 2] : 0),5:0} s  health left {(won > 0 ? left / won : 0),3:0}  broken {(float)broken / many:0.0} times  boss idle {100 * still / all:0}%{(stuck > 0 ? $"  {stuck} without end" : "")}");
+        }
+        foreach (var (k, u) in struck.OrderByDescending(x => x.Value.Damage)) Console.WriteLine($"     {k,-30} used {u.Tried,5}  struck {100f * u.Met / Math.Max(1, u.Tried),4:0}%  damage each {u.Damage / Math.Max(1, u.Tried),4:0.0}");
+    }
 }

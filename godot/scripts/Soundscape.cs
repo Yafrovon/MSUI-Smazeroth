@@ -39,7 +39,7 @@ public sealed partial class Soundscape : Node
     /// <summary>By the clock on the wall: the game's own time stands still in menus and at the title.</summary>
     public override void _Process(double delta)
     {
-        if (all is null || Main.Has("--silent")) return; ulong now = Main.Now; float dt = Math.Min(.1f, (now - seen) / 1e6f); seen = now; clock += dt; if (Main.Has("--hear") && (int)(clock / 3) != (int)((clock - dt) / 3)) GD.Print($"[hear] {Now}"); bool title = G.Menu.Titled && G.Match is null, outside = !title && G.Realm is { Dungeon: false }; string key = title ? "title" : outside ? G.Area.ToString() : G.Realm?.Name ?? ""; if (!title && G.Me is null) return;
+        if (all is null || Main.Has("--silent")) return; ulong now = Main.Now; float dt = Math.Min(.1f, (now - seen) / 1e6f); seen = now; clock += dt; if (Main.Has("--hear") && (int)(clock / 3) != (int)((clock - dt) / 3)) GD.Print($"[hear] {Now}"); bool title = G.Menu.Titled && (G.Match is null || G.Showing), outside = !title && G.Realm is { Dungeon: false }; string key = title ? "title" : outside ? G.Area.ToString() : G.Realm?.Name ?? ""; if (!title && G.Me is null) return;
         var a = Look(key); var zone = outside ? Look("3483") : null; int music = a?.music is > 0 and var m ? m : zone?.music ?? 0, blow = a?.wind is > 0 and var w ? w : zone?.wind ?? 0;
         // A place with a piece of its own plays it when somebody comes there, but not again too soon. The music waits for it.
         if (key != here) { here = key; if (a is { moment: > 0 } && !moment.Playing && !fetching && (!told.TryGetValue(a.moment, out double t) || clock - t > a.every * 60)) { told[a.moment] = clock; Fetch(moment, a.moment, v => momentLoud = v); } }

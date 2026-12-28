@@ -13,6 +13,7 @@ git clone https://github.com/Yafrovon/MSUI-Smazeroth.git
 cd MSUI-Smazeroth
 python -m pip install Pillow
 python tools/setup.py "D:\Games\World of Warcraft 2.4.3"
+python tools/campaign.py
 $env:GODOT = "D:\Godot\Godot_v4.6.3-stable_mono_win64.exe"
 .\Play.cmd
 ```
@@ -20,6 +21,14 @@ $env:GODOT = "D:\Godot\Godot_v4.6.3-stable_mono_win64.exe"
 The first build restores NuGet packages, then extracts the fighters, their equipment, effects, icons, sounds and the arena. See `_work/setup.log` for details. You can pass the client's `Data` folder directly. If you change clients, use a fresh clone so cached files stay separate.
 
 For double-click launch, put the full path of your Godot executable on one line in `_work/godot.txt` without quotes, or put `godot.exe` on your PATH. The `GODOT` environment variable takes precedence. Run `Play.cmd` again to rebuild the code and play. Rerun setup after changes to extraction recipes.
+
+## The campaign
+
+`python tools/campaign.py` takes the bosses, their rooms and voices, the armour of all tiers and the loading pictures out of the same client. It leaves alone what is already there; `--force` makes it anew. Without it the duels work as before and the campaign stays closed.
+
+Seven acts are planned, one for each tier of armour from 0 to 6, with 56 bosses. Four can be fought so far: Herod, Baron Rivendare, General Drakkisath and Ragnaros. Every class earns its own armour. In the campaign it makes blows harder and wounds lighter; in a duel a finished set is only a look. Progress lies in `user://campaign.json`, changed keys in `user://keys.json`.
+
+To check: `dotnet run --project tools/duels -c Release -- boss all 60 1` lets every class fight every boss, `--try=campaign` plays the way through the menus, and `--try=bosses` shows all 56 side by side and says whether a helmet, a shoulder or a weapon is missing.
 
 ## Source and local files
 

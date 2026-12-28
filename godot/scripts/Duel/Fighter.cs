@@ -35,6 +35,7 @@ public sealed partial class Fighter : Doer
     bool Lifted => Rules.Now == Act.Held && Foe.Rules.Now == Act.Throwing;
     public void Show(float dt, float k, bool hushed)
     {
+        if (Boss is not null) { Loom(dt, k, hushed); return; }
         var r = Rules; if ((r.Pos - wasAt).Length() > 2.5f) { wasAt = r.Pos; wasHigh = r.High; wasYaw = r.Yaw; } var at = N2.Lerp(wasAt, r.Pos, k); float high = Mathf.Lerp(wasHigh, r.High, k); var p = ring.At(at, 0); if (G.Floor(p + Vector3.Up * 2.4f, 5) is { } y) p.Y = y; float ground = p.Y; p.Y += high; if (r.Now != shown) Change(r.Now);
         bool driven = Moment is { Loose: false, Broken: false } && r.Now == Act.Super, rolling = r.Now == Act.Dodge && r.Clock < Feel.DodgeTime, lifted = Lifted; float want = rolling ? rollYaw : Mathf.LerpAngle(wasYaw, r.Yaw, k); Yaw = driven ? want : Mathf.LerpAngle(Yaw, want, 1 - MathF.Exp(-dt * (rolling ? 60 : 32)));
         // Over somebody's head and through the air.
@@ -75,7 +76,7 @@ public sealed partial class Fighter : Doer
         switch (to) { case Act.Flying or Act.Down or Act.Dazed or Act.Held or Act.Out or Act.Throwing or Act.Super: Rig.Stop(); if (to == Act.Dazed) Sounds.Play("parry/heavy", GlobalPosition, 2); break; case Act.Free: if (from is Act.Dazed or Act.Rising) Rig.Stop(); break; }
     }
     /// <summary>A new round: back on the feet at once.</summary>
-    public void Fresh() { Keep(); GlobalPosition = ring.At(Rules.Pos, Rules.High); shown = Rules.Now; lay = whirl = weight = 0; posed = null; slip = Vector3.Zero; Stiff = false; Rig.Tint(default); Rig.Stop(); Rig.Posed(Stance.Rest, 0); Rig.Basis = Basis.Identity; Rig.Over = Vector3.Zero; Yaw = Rules.Yaw; Bare(false); Trail.Off(); Sheath.Off(); hidden = 0; Rig.Unsmash(); }
+    public void Fresh() { fell = false; swirl = 0; Keep(); GlobalPosition = ring.At(Rules.Pos, Rules.High); shown = Rules.Now; lay = whirl = weight = 0; posed = null; slip = Vector3.Zero; Stiff = false; Rig.Tint(default); Rig.Stop(); Rig.Posed(Stance.Rest, 0); Rig.Basis = Basis.Identity; Rig.Over = Vector3.Zero; Yaw = Rules.Yaw; Bare(false); Trail.Off(); Sheath.Off(); hidden = 0; Rig.Unsmash(); }
 
     // ───────────── attacks ─────────────
     Color Own => Class switch { "Paladin" => Fx.Colour(School.Holy), "Shaman" => new(.30f, .62f, 1), "Mage" => new(.95f, .45f, .95f), "Priest" => new(1, .92f, .66f), _ => new(.62f, .80f, 1) };
@@ -83,6 +84,7 @@ public sealed partial class Fighter : Doer
     Skill Spell(Attack a) { var s = Skills.Find(Class, a.Spell!) ?? new Skill(a.Spell!, Form.Bolt, School.Steel, 0, 0, 1, 26, 0, a.Lead, a.Rest, a.Clip, ""); return s with { End = true, Raised = a.Raised, Radius = a.Way == Way.Round ? a.Reach : a.Way == Way.Cone ? a.Arc : s.Radius, Range = a.Way == Way.Cone ? a.Reach : s.Range }; }
     public void Begins(Attack a)
     {
+        if (Boss is not null) { Winds(a); return; }
         Yaw = Rules.Yaw; Rig.Yaw = Yaw; Rig.Unsmash(); raised = false; seen = 0; shown = Act.Attack; bool still = Rules.Moving.Length() < 1.2f && !Rules.Air; float all = a.Long + (a.Count - 1) * (a.Way == Way.Shot ? 0 : a.Gap); spinning = a.Way == Way.Round && !a.Slam && a.Clip[0] == "Whirlwind"; var s = a.End ? Spell(a) : null; tone = s is null ? null : HeroBody.Shine(s); bool steel = s is null ? a.Way != Way.Shot : s.School == School.Steel || a.Way == Way.Swing;
         switch (a.Way)
         {
@@ -96,7 +98,8 @@ public sealed partial class Fighter : Doer
     /// <summary>The spell of an attack goes off.</summary>
     public void Goes(Attack a)
     {
-        var s = Spell(a); if (a.Way != Way.Rush && seen++ > 0 && a.Way is Way.Shot or Way.Fall) return; float far = Rules.Apart - Feel.Body; bool near = far < a.Reach + .8f && Math.Abs(Foe.Rules.High - Rules.High) < 2.5f; Fx.Juice = 1; if (a.Way != Way.Slip && s.Name != "Shadow Word: Pain") Fx.Spell(Rig, s.Name, GlobalPosition, Yaw); Fx.Juice = 0; Sounds.Play($"spell/{s.Name}/cast", GlobalPosition, seen > 1 ? -5 : 0);
+        if (Boss is not null) { Falls_(a); return; }
+        var s = Spell(a); if (a.Way != Way.Rush && seen++ > 0 && a.Way is Way.Shot or Way.Fall) return; float far = Rules.Apart - Foe.Rules.Girth; bool near = far < a.Reach + .8f && Math.Abs(Foe.Rules.High - Rules.High) < 2.5f; Fx.Juice = 1; if (a.Way != Way.Slip && s.Name != "Shadow Word: Pain") Fx.Spell(Rig, s.Name, GlobalPosition, Yaw); Fx.Juice = 0; Sounds.Play($"spell/{s.Name}/cast", GlobalPosition, seen > 1 ? -5 : 0);
         switch (a.Way)
         {
             case Way.Rush: Fx.Rammed(this, near ? Foe.Chest : Chest + Ahead); Rig.Catch(.05f); ring.Shake(.32f); break;
@@ -118,10 +121,11 @@ public sealed partial class Fighter : Doer
     // ───────────── being struck ─────────────
     public void Struck(Attack? a, float amount, string spell, bool heavy, bool great)
     {
+        if (Boss is not null) { Bleeds(a, amount, spell, heavy, great); if (Rules.Beaten) Growls("death", 5); return; }
         var way = -Ahead; Rig.Flash(heavy ? .38f : .24f); Rig.Shake(heavy ? 1.2f : .7f); Rig.Catch(heavy ? .085f : .04f); if (Rules.Now == Act.Hurt) { Rig.Stop(); Rig.Strike(heavy ? ["CombatCritical", "CombatWound"] : ["CombatWound", "CombatCritical"], .04f, Math.Clamp(Rules.Length, .25f, 1.1f)); }
         else if (Rules.Now == Act.Flying) { bool far = Rules.Up > 8.5f || Rules.Going.Length() > 10; if (far && whirl == 0) whirling = Mathf.Tau / Math.Max(.5f, Rules.Up / Feel.Gravity * 2 + .1f); else if (!far) whirling = 0; }
         if (great) { Sounds.Play(heavy ? "crit/8/chain" : "hit/8/chain", GlobalPosition, 0); Fx.Blood(Chest, way, heavy ? 16 : 6); }
-        else if (a is { End: true }) { Fx.Hit(Rig, spell, heavy ? 1.2f : 1); bool steel = Skills.Find(Foe.Class, spell)?.School is null or School.Steel; Sounds.Play($"spell/{spell}/hit", GlobalPosition, 0); if (steel || a.Way == Way.Swing) { Sounds.Play($"crit/{Foe.Sort}/{(Armoured ? "chain" : "flesh")}", GlobalPosition, 0); Fx.Blood(Chest, way, 14); } }
+        else if (a is { End: true }) { Fx.Hit(Rig, spell, heavy ? 1.2f : 1); bool steel = (Foe.Boss is not null ? a.School : Skills.Find(Foe.Class, spell)?.School) is null or School.Steel; Sounds.Play($"spell/{spell}/hit", GlobalPosition, 0); if (steel || a.Way == Way.Swing) { Sounds.Play($"crit/{Foe.Sort}/{(Armoured ? "chain" : "flesh")}", GlobalPosition, 0); Fx.Blood(Chest, way, 14); } }
         else if (a is { Way: Way.Shot }) { Sounds.Play("spell/Arcane Explosion/hit", GlobalPosition, -7); }
         else { Fx.Hit(Rig, "Heroic Strike", heavy ? 1.1f : .8f); Sounds.Play($"{(heavy ? "crit" : "hit")}/{Foe.Sort}/{(Armoured ? "chain" : "flesh")}", GlobalPosition, heavy ? 2 : -1); Fx.Blood(Chest, way, heavy ? 16 : 8); }
         if (Rules.Beaten) { Mouth("death", 2); return; } if (!Speak(heavy ? "wound" : "hurt", -1, true, heavy ? .5f : .9f)) { }
@@ -133,7 +137,7 @@ public sealed partial class Fighter : Doer
 
     // ───────────── the voice ─────────────
     AudioStreamPlayer? mouth; float busy, breath; bool words; readonly Dictionary<string, float> said = [];
-    bool Speak(string what, float louder, bool word, float gap = 0, float pitch = 1) { if (Game.Voices <= .01f || busy > 0 && (words || !word) || Rules.Beaten || said.TryGetValue(what, out float t) && G.Clock - t < gap) return false; if (!Mouth(what, louder, pitch, word)) return false; said[what] = G.Clock; return true; }
+    bool Speak(string what, float louder, bool word, float gap = 0, float pitch = 1) { if (Game.Voices <= .01f || G.Showing || G.Backstage || busy > 0 && (words || !word) || Rules.Beaten || said.TryGetValue(what, out float t) && G.Clock - t < gap) return false; if (!Mouth(what, louder, pitch, word)) return false; said[what] = G.Clock; return true; }
     bool Mouth(string what, float louder, float pitch = 1, bool word = true) { if (Sounds.Get($"voice/{voice}/{what}") is not { } s) return false; if (mouth is null) AddChild(mouth = new()); mouth.Stop(); mouth.Stream = s.Sound; mouth.VolumeDb = s.Loud + louder + Mathf.LinearToDb(Math.Max(.01f, Game.Voices)); mouth.PitchScale = pitch * (.97f + GD.Randf() * .06f); mouth.Play(); busy = Math.Min(3, (float)s.Sound.GetLength()) * (word ? 1 : .8f); words = word; return true; }
     public void Greets(bool first) { if (!Speak(first ? "attack!" : "incoming", 2, true)) Speak("charge", 2, true); }
     /// <summary>Effort: with some light blows, with most heavy ones, and with everything there is.</summary>

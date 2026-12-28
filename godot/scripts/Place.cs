@@ -3,7 +3,7 @@ using Legends.Core;
 namespace Legends;
 
 /// <summary>One of the worlds the hero can be in: the open zone or a dungeon.</summary>
-public sealed record Realm(string Name, string Title, int Map, bool Dungeon, float[] Start, float Turn, float View, Color Sky)
+public sealed record Realm(string Name, string Title, int Map, bool Dungeon, float[] Start, float Turn, float View, Color Sky, /* how far away the piece of map may lie that holds the building one stands in */ float Near = 90)
 {
     public static readonly Dictionary<string, Realm> All = new Realm[]
     {
@@ -13,6 +13,11 @@ public sealed record Realm(string Name, string Title, int Map, bool Dungeon, flo
         new("nagrand", "Nagrand Arena", 559, true, [4055.5f, 2919.7f, 13.6f], 0, 420, new(.62f, .44f, .34f)),
         new("bladesedge", "Blade's Edge Arena", 562, true, [6238.9f, 262.9f, 1.2f], 0, 420, new(.32f, .28f, .40f)),
         new("lordaeron", "Ruins of Lordaeron", 572, true, [1285.8f, 1667.9f, 40.2f], 0, 420, new(.16f, .20f, .22f)),
+        // The rooms of the campaign. A boss stands where the client's own server puts it.
+        new("monastery", "Scarlet Monastery", 189, true, [1965.1f, -431.6f, 6.3f], 0, 480, new(.12f, .07f, .06f), 460),
+        new("stratholme", "Stratholme", 329, true, [4035.8f, -3336.3f, 115.1f], 0, 480, new(.20f, .10f, .06f), 460),
+        new("spire", "Upper Blackrock Spire", 229, true, [34.8f, -285.3f, 111.1f], 0, 300, new(.12f, .05f, .03f)),
+        new("moltencore", "The Molten Core", 409, true, [838.5f, -829.8f, -232], 0, 420, new(.22f, .07f, .02f)),
     }.ToDictionary(r => r.Name);
     public static Realm Of(int map) => All.Values.First(r => r.Map == map);
 }

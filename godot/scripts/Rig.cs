@@ -23,6 +23,8 @@ public sealed partial class Rig : Node3D
         float top = 0; for (int i = 0; i < bones.GetBoneCount(); i++) top = Math.Max(top, bones.GetBoneGlobalRest(i).Origin.Y); Tall = Math.Clamp(top * made.Scale * 1.05f, .8f, 7); hip = Tall * .46f; pivot.Position = new(0, hip, 0); body.Position = new(0, -hip, 0); Mark(Find(4));
         arms = new AnimationPlayer { RootNode = legs.RootNode, Name = "Arms" }; arms.AddAnimationLibrary("", new AnimationLibrary()); legs.GetParent().AddChild(arms); foreach (var m in PackGltf.FindNodes<MeshInstance3D>(Model)) skin.AddRange(VanillaWorldMaterials.ActorMaterials(m)); ease = new Ease { Active = false }; bones.AddChild(ease); waist = new Waist(this) { Active = false }; bones.AddChild(waist); reach = new Reach(this) { Active = false }; bones.AddChild(reach); smash = -1; smashFade = 0; tuck = new Tuck(this) { Active = false }; bones.AddChild(tuck); Go("Stand");
     }
+    /// <summary>For a body that is larger or smaller here than the client makes it.</summary>
+    public void Stand(float tall) { Tall = tall; hip = Tall * .46f; pivot.Position = new(0, hip, 0); body.Position = new(0, -hip, 0); }
     /// <summary>Where a spell leaves the body, and where a shield is.</summary>
     public Vector3 Hand => (Socket(22) ?? Socket(1)) is { } n && n.IsInsideTree() ? n.GlobalPosition : GlobalPosition + new Vector3(Mathf.Sin(Yaw), 0, Mathf.Cos(Yaw)) * .6f + Vector3.Up * Tall * .6f; public Vector3 Shield => (Socket(0) ?? Socket(2) ?? Socket(1)) is { } n && n.IsInsideTree() ? n.GlobalPosition : Hand;
     /// <summary>The client numbers the bones that matter: 4 is the lower spine, 6 the head, 26 the root.</summary>
@@ -116,7 +118,7 @@ public sealed partial class Rig : Node3D
     public void Fade() => Dissolving = true;
     public override void _Process(double delta)
     {
-        float dt = (float)delta; if (Alive) { ulong t = (Main.Now / 1000); dt = lived == 0 ? 0 : Math.Min(.1f, (t - lived) / 1000f); lived = t; legs.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual; legs.Advance(dt); } if (GetParentOrNull<CharacterBody3D>() is { } owner) { TopLevel = true; GlobalPosition = owner.GetGlobalTransformInterpolated().Origin + Over; } if (!split) feet = Yaw; else feet = Mathf.LerpAngle(feet, act is { Whole: true } || roll >= 0 ? Yaw : path ?? Yaw, 1 - MathF.Exp(-dt * 20)); Model.Rotation = new(0, feet - Mathf.Pi / 2, 0); waist.Turn = Math.Clamp(Mathf.AngleDifference(feet, Yaw), -1.7f, 1.7f); waist.Active = split && Math.Abs(waist.Turn) > .02f;
+        float dt = (float)delta; if (Alive) { /* Menus stop the time of the game, and a blend that waits for it would never end: the figure would hang in the pose of its model file. */ ease.End(); ulong t = (Main.Now / 1000); dt = lived == 0 ? 0 : Math.Min(.1f, (t - lived) / 1000f); lived = t; legs.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual; legs.Advance(dt); } if (GetParentOrNull<CharacterBody3D>() is { } owner) { TopLevel = true; GlobalPosition = owner.GetGlobalTransformInterpolated().Origin + Over; } if (!split) feet = Yaw; else feet = Mathf.LerpAngle(feet, act is { Whole: true } || roll >= 0 ? Yaw : path ?? Yaw, 1 - MathF.Exp(-dt * 20)); Model.Rotation = new(0, feet - Mathf.Pi / 2, 0); waist.Turn = Math.Clamp(Mathf.AngleDifference(feet, Yaw), -1.7f, 1.7f); waist.Active = split && Math.Abs(waist.Turn) > .02f;
         Swing(dt); if (act is { } a)
         {
             a.Clock += dt; var p = a.Player; float now = (float)p.CurrentAnimationPosition, len = Long(a.Clip), next = a.Clock + dt, want;
@@ -140,6 +142,7 @@ public sealed partial class Rig : Node3D
             if (GetParentOrNull<Skeleton3D>() is not { } s) return; int n = s.GetBoneCount(); if (turn.Length != n) { turn = new Quaternion[n]; lastTurn = new Quaternion[n]; at = new Vector3[n]; lastAt = new Vector3[n]; left = 0; }
             if (left > 0 && left < Time) { lastTurn.CopyTo(turn, 0); lastAt.CopyTo(at, 0); } else if (left <= 0) for (int i = 0; i < n; i++) { turn[i] = s.GetBonePoseRotation(i); at[i] = s.GetBonePosePosition(i); } left = Time; Active = true;
         }
+        public void End() { if (!Active) return; left = 0; Active = false; }
         /// <summary>Some of the client's bones carry a rotation that is a hair off length one, and Godot refuses to turn those.</summary>
         static Quaternion Whole(Quaternion q) => q.LengthSquared() > .0001f ? q.Normalized() : Quaternion.Identity;
         public override void _ProcessModificationWithDelta(double delta)

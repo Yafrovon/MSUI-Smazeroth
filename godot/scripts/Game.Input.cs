@@ -9,7 +9,7 @@ public partial class Game
     /// <summary>Where the hero is pushed, seen from the camera. x is right, y is ahead.</summary>
     public Vector2 Push { get { if (Driven is { } d) return d; if (Paused) return default; var v = new Vector2(Stick(JoyAxis.LeftX), -Stick(JoyAxis.LeftY)); if (Key(Godot.Key.W) || Key(Godot.Key.Up)) v.Y += 1; if (Key(Godot.Key.S) || Key(Godot.Key.Down)) v.Y -= 1; if (Key(Godot.Key.D) || Key(Godot.Key.Right)) v.X += 1; if (Key(Godot.Key.A) || Key(Godot.Key.Left)) v.X -= 1; return v.LimitLength(); } }
     public bool Blocking => DrivenBlock || !Paused && (Input.IsMouseButtonPressed(MouseButton.Right) && Input.MouseMode == Input.MouseModeEnum.Captured || Input.GetJoyAxis(0, JoyAxis.TriggerLeft) > .4f);
-    static void Capture(bool on) { if (!Main.Trying) Input.MouseMode = on ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible; }
+    static void Capture(bool on) { if (!Main.Trying && !It.Backstage) Input.MouseMode = on ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible; }
     bool drank;
     public override void _Input(InputEvent e)
     {

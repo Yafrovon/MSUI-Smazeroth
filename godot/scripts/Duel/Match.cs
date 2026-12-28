@@ -7,11 +7,13 @@ using Act = Legends.Duel.Act;
 using N2 = System.Numerics.Vector2;
 namespace Legends;
 
+/// <summary>What somebody looks like: whose people, which face, and which tier of armour. -1 is what one begins with.</summary>
+public sealed record Guise(string Race, string Sex = "Male", int[]? Face = null, int Tier = -1, /* how much of that tier has been won already */ int Pieces = 8);
 /// <summary>Who fights whom, where, and who moves them.</summary>
-public sealed record Bill(string A, string B, string Realm = "nagrand", int PlayerA = 1, int PlayerB = 0, float Skill = 1, int[]? GreatA = null, int[]? GreatB = null)
+public sealed record Bill(string A, string B, string Realm = "nagrand", int PlayerA = 1, int PlayerB = 0, float Skill = 1, int[]? GreatA = null, int[]? GreatB = null, /* a boss instead of the second fighter */ string? Boss = null, Guise? LookA = null, Guise? LookB = null, /* how long a round is, and how many to win */ float Long = 60, int Goal = 2, /* what armour adds in the campaign */ float Force = 1, float Takes = 1)
 {
     /// <summary>The middle of the ring, in yards from where the arena begins.</summary>
-    public static readonly Dictionary<string, Vector2> Middles = new() { ["nagrand"] = new(1, -2) };
+    public static readonly Dictionary<string, Vector2> Middles = new() { ["nagrand"] = new(1, -2) }; public Boss? Lord => Boss is null ? null : Bosses.Of(Boss);
     static Super[] Greats(string cls, int[]? nr) => nr is { Length: 3 } ? [.. nr.Select(n => Supers.Of(cls, n))] : Supers.Chosen(cls); public Super[] SupersA => Greats(A, GreatA); public Super[] SupersB => Greats(B, GreatB);
 }
 
@@ -34,12 +36,12 @@ public sealed partial class Match : Node3D
     public float Ground(N2 p) { float x = Math.Clamp(p.X + Wide, 0, Wide * 2 - .001f), z = Math.Clamp(p.Y + Wide, 0, Wide * 2 - .001f); int i = (int)x, j = (int)z; float u = x - i, v = z - j; return (floor[i, j] * (1 - u) + floor[i + 1, j] * u) * (1 - v) + (floor[i, j + 1] * (1 - u) + floor[i + 1, j + 1] * u) * v; } N2 Flat(Vector3 v) => new(v.X - Mid.X, v.Z - Mid.Z); Fighter F(Duelist d) => d == A.Rules ? A : B;
     public Match(Bill bill, Vector3 mid, int seed)
     {
-        Bill = bill; Mid = mid; PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; var a = new Duelist(0, Kit.Of(bill.A), bill.SupersA); var b = new Duelist(1, Kit.Of(bill.B), bill.SupersB); Bout = new Bout(a, b, Duel.Stage.Of(bill.Realm)) { Heard = Hear, FallenTime = 3.4f, IntroTime = 3.4f }; Life One(string cls, bool second) => Calling.New(cls, cls, second && bill.A == bill.B ? Calling.Peoples[cls][1] : null, look: second && bill.A == bill.B ? [2, 2, 3, 3, 2] : null);
-        A = new Fighter(this, a, One(bill.A, false)); B = new Fighter(this, b, One(bill.B, true)); A.Foe = B; B.Foe = A; Straw = new Rig(Cast.Creature(18849, []) ?? Cast.Hero(A.Life)) { Visible = false }; brains = [bill.PlayerA > 0 ? null : new Brain(a, bill.Skill, seed), bill.PlayerB > 0 ? null : new Brain(b, bill.Skill, seed + 1)]; Hands = [bill.PlayerA > 0 ? new Hands(this, a, 1, bill.PlayerB > 0) : null, bill.PlayerB > 0 ? new Hands(this, b, 2, bill.PlayerA > 0) : null]; Hud = new MatchHud(this); if (Main.Has("--parade")) Parade = new Parade(Bout, seed); Measure();
+        Bill = bill; Mid = mid; PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; Boss = bill.Lord; var a = new Duelist(0, Kit.Of(bill.A), bill.SupersA); var b = Boss is { } lord_ ? new Duelist(1, lord_, bill.Skill < .8f ? .72f : bill.Skill > 1.3f ? 1.3f : 1, bill.Skill < .8f ? .85f : bill.Skill > 1.3f ? 1.12f : 1) : new Duelist(1, Kit.Of(bill.B), bill.SupersB); Bout = new Bout(a, b, Duel.Stage.Of(bill.Realm)) { Heard = Hear, FallenTime = Boss is null ? 3.4f : 4.4f, IntroTime = 3.4f, Long = bill.Long, Goal = Boss is null ? bill.Goal : 1, Endless = Boss is not null || bill.Long <= 0 }; a.Force = bill.Force; a.Takes = bill.Takes; Life One(string cls, bool second) => Wearing.Of(cls, Menu.Seen(bill, !second), (second ? bill.LookB : bill.LookA)?.Pieces);
+        A = new Fighter(this, a, One(bill.A, false)); B = Boss is { } big ? new Fighter(this, b, big) : new Fighter(this, b, One(bill.B, true)); A.Foe = B; B.Foe = A; Straw = new Rig(Cast.Creature(18849, []) ?? Cast.Hero(A.Life)) { Visible = false }; brains = [bill.PlayerA > 0 ? null : new Brain(a, bill.Skill, seed), bill.PlayerB > 0 || Boss is not null ? null : new Brain(b, bill.Skill, seed + 1)]; if (Boss is not null) lord = new Overlord(b, bill.Skill, seed + 1); Hands = [bill.PlayerA > 0 ? new Hands(this, a, 1, bill.PlayerB > 0) : null, bill.PlayerB > 0 && Boss is null ? new Hands(this, b, 2, bill.PlayerA > 0) : null]; Hud = new MatchHud(this); if (Main.Has("--parade")) Parade = new Parade(Bout, seed); Measure();
     }
     /// <summary>For films: both show all ten of their great moves.</summary>
     public readonly Parade? Parade;
-    public override void _Ready() { Shut(); AddChild(A); AddChild(B); AddChild(Straw); Straw.Position = Vector3.Down * 60; A.Fresh(); B.Fresh(); A.Show(.016f, 1, false); B.Show(.016f, 1, false); Camera(.016f, true); Daylight(1); }
+    public override void _Ready() { Shut(); Fill(); AddChild(A); AddChild(B); AddChild(Straw); Straw.Position = Vector3.Down * 60; A.Fresh(); B.Fresh(); A.Show(.016f, 1, false); B.Show(.016f, 1, false); Camera(.016f, true); Daylight(1); }
 
     // ───────────── time ─────────────
     float slow, slowTo = 1;
@@ -53,18 +55,18 @@ public sealed partial class Match : Node3D
         if (!Paused)
         {
             if (gong >= 0 && (gong -= dt) < 0) Sounds.Play("match/gong", null, -2);
-            acc += Math.Min(dt, .1f); while (acc >= Bout.Step || /* A new round is told in the same picture in which the two are put back, or that one would be empty. */ Bout.Phase == Phase.Intro && Bout.Clock == 0 && Bout.Round > 1) { acc -= Bout.Step; A.Keep(); B.Keep(); for (int i = 0; i < moments.Count; i++) moments[i] = (moments[i].M, moments[i].M.Run!.Clock); if (!Main.Has("--still")) foreach (int i in new[] { 0, 1 }) { brains[i]?.Tick(Bout.Step); Hands[i]?.Tick(); } Parade?.Tick(); Bout.Tick(); }
+            acc += Math.Min(dt, .1f); while (acc >= Bout.Step || /* A new round is told in the same picture in which the two are put back, or that one would be empty. */ Bout.Phase == Phase.Intro && Bout.Clock == 0 && Bout.Round > 1) { acc -= Bout.Step; A.Keep(); B.Keep(); for (int i = 0; i < moments.Count; i++) moments[i] = (moments[i].M, moments[i].M.Run!.Clock); if (!Main.Has("--still")) foreach (int i in new[] { 0, 1 }) { brains[i]?.Tick(Bout.Step); Hands[i]?.Tick(); } if (!Main.Has("--still")) Reign(Bout.Step); Parade?.Tick(); Bout.Tick(); }
             float k = Math.Max(0, acc / Bout.Step); bool hush = Bout.Hush > 0 && Bout.Phase == Phase.Fight; A.Show(dt, k, hush && Bout.Quiet != A.Rules); B.Show(dt, k, hush && Bout.Quiet != B.Rules);
-            foreach (var x in moments.ToArray()) { var (m, was) = x; var r = m.Run!; float clock = r.Over || !Bout.Runs.Any(q => q.Run == r) ? m.Clock + dt * r.What.After : Math.Max(m.Clock, Mathf.Lerp(was, r.Clock, k)); if (m.Show(dt, clock, m.By!.GlobalPosition)) continue; m.Leave(); if (m.By.Moment == m) m.By.Moment = null; moments.Remove(x); } foreach (var d in darts) d.Put(k);
+            foreach (var x in moments.ToArray()) { var (m, was) = x; var r = m.Run!; float clock = r.Over || !Bout.Runs.Any(q => q.Run == r) ? m.Clock + dt * r.What.After : Math.Max(m.Clock, Mathf.Lerp(was, r.Clock, k)); if (m.Show(dt, clock, m.By!.GlobalPosition)) continue; m.Leave(); if (m.By.Moment == m) m.By.Moment = null; moments.Remove(x); } foreach (var d in darts) d.Put(k); Smoulder(dt, k);
             dim = Mathf.MoveToward(dim, hush ? .30f : moments.Any(x => !x.M.Loose && !x.M.Broken) ? .72f : 1, real * (hush ? 9 : 2.4f)); Daylight(dim);
         }
-        Camera(real, false); Hud.Tick(dt, real);
+        Camera(real, false); Hud.Tick(dt, real); /* Behind the title the two stand to the right of the words. */ G.Eye.HOffset = G.Showing ? -G.Eye.GlobalPosition.DistanceTo((A.Chest + B.Chest) / 2) * .34f : 0;
     }
     float dim = 1, dimmed = -1;
     /// <summary>Late light over the arena, so that spells can be seen. It goes down for a moment when somebody begins a great move.</summary>
     void Daylight(float k)
     {
-        if (Math.Abs(k - dimmed) < .004f) return; dimmed = k; void Set(string n, Vector3 v) => RenderingServer.GlobalShaderParameterSet(n, v * k); Set("wow_ambient", new(.43f, .39f, .47f)); Set("wow_diffuse", new(1.02f, .74f, .50f)); Set("wow_fog", new(.42f, .30f, .27f)); RenderingServer.GlobalShaderParameterSet("wow_sun", new Vector3(-.62f, .42f, .66f).Normalized()); G.Heaven.EnergyMultiplier = .25f + .75f * k;
+        if (Math.Abs(k - dimmed) < .004f) return; dimmed = k; void Set(string n, Vector3 v) => RenderingServer.GlobalShaderParameterSet(n, v * k); if (lights.TryGetValue(Bill.Realm, out var l)) { Set("wow_ambient", l.Fill); Set("wow_diffuse", l.Sun); Set("wow_fog", l.Haze); RenderingServer.GlobalShaderParameterSet("wow_fog_start", l.Near); RenderingServer.GlobalShaderParameterSet("wow_fog_end", l.Far); RenderingServer.GlobalShaderParameterSet("wow_room_soft", 1f); } else { Set("wow_ambient", new(.43f, .39f, .47f)); Set("wow_diffuse", new(1.02f, .74f, .50f)); Set("wow_fog", new(.42f, .30f, .27f)); } RenderingServer.GlobalShaderParameterSet("wow_sun", new Vector3(-.62f, .42f, .66f).Normalized()); G.Heaven.EnergyMultiplier = .25f + .75f * k;
     }
 
     // ───────────── what the rules tell ─────────────
@@ -73,30 +75,32 @@ public sealed partial class Match : Node3D
         var f = F(e.Who); if (Main.Trying && e.What is What.Great or What.Out or What.Wins or What.Round or What.Broken or What.Cracks or What.Seizes or What.Wall) Log.Add($"{Bout.Total:0.0} {f.Class} {e.What} {e.Text}");
         switch (e.What)
         {
+            case What.Lays: Lays(e); break; case What.Burns: Burns(e.Id); break; case What.Rages: B.Rages((int)e.Amount); if (Boss!.Cries.Length >= e.Amount) Hud.Speaks(Boss.Name, Boss.Cries[(int)e.Amount - 1]); Hud.Said(e.Amount > 1 ? "Final stage" : "Stage two", .1f, 1.2f); Crowd(-6); break;
             case What.Begins: f.Begins(e.Blow!); break; case What.Spell: f.Goes(e.Blow!); break; case What.Slams: f.Slams(e.Blow!); break; case What.Jumps: f.Jumps(); break; case What.Lands: f.Lands(); break; case What.Rolls: f.Rolls(); break;
             case What.Hits: { bool great = e.Blow is null && e.Text != ""; f.Struck(e.Blow, e.Amount, e.Text, e.Heavy, great); Shake(great ? .35f : e.Heavy ? .26f : .11f); Hud.Hit(f, e.Text == "armour"); if (great && e.Amount > 14 || f.Rules.Combo is 12 or 20) Crowd(-6); if (great && e.Amount > 7) Slow(e.Amount > 20 ? .75f : .45f, e.Amount > 20 ? .16f : .24f); else if (e.Blow is { End: true, Damage: > 9 } && GD.Randf() < .5f) Slow(.30f, .30f); break; }
-            case What.Blocks: f.Wards(e.Blow, e.Heavy); Shake(e.Heavy ? .2f : .08f); break; case What.Parries: f.Turns(); Hud.Word(f, "Parry"); Slow(.20f, .08f); Shake(.25f); break; case What.Cracks: Hud.Word(f, "Guard broken"); Fx.Ring(f.Chest, 2.4f, new(1, .85f, .4f), .4f); Fx.Sparks(f.Chest, 40); Sounds.Play("parry/heavy", f.GlobalPosition, 5); Slow(.30f, .15f); Shake(.4f); break;
+            case What.Blocks: f.Wards(e.Blow, e.Heavy); Shake(e.Heavy ? .2f : .08f); break; case What.Parries: f.Turns(); Hud.Word(f, "Parry"); Slow(.20f, .08f); Shake(.25f); break; case What.Cracks: if (f.Boss is not null) { Hud.Said("Broken", 0, .9f); f.Growls("wound", 4); Fx.Ring(f.GlobalPosition, f.Tall * 1.6f, new(1, .85f, .4f), .5f); } else Hud.Word(f, "Guard broken"); Fx.Ring(f.Chest, 2.4f, new(1, .85f, .4f), .4f); Fx.Sparks(f.Chest, 40); Sounds.Play("parry/heavy", f.GlobalPosition, 5); Slow(.30f, .15f); Shake(.4f); break;
             case What.Dodges: if (e.Blow is null or { End: true }) Hud.Word(f, "Dodged"); break; case What.Falls: f.Falls(e.Amount); break; case What.Wall: { Bout.Stage.Room(f.Rules.Pos, out var free); Fx.Dashed(f.GlobalPosition, new(free.X, 0, free.Y)); Sounds.Play("spell/Thunder Clap/cast", f.GlobalPosition, -1); Sounds.Play("crit/0/flesh", f.GlobalPosition, 2); Shake(.45f); Slow(.24f, .3f); break; }
             case What.Grabs: f.Grabs(); break; case What.Seizes: f.Seizes(); break; case What.Throws: f.Throws(); break; case What.Breaks: Hud.Word(f, "Escaped"); Sounds.Play("parry/heavy", f.GlobalPosition); break; case What.Tech: Hud.Word(f, "Recovered"); break;
             case What.Great: Begin(f, e.Who.Run!); break; case What.Broken: foreach (var (m, _) in moments) if (m.By == f && !m.Loose) { m.Break(); Fx.Fizzle(f.Chest, Tone(f)); } break;
             case What.Shot: if (Bout.Shots.FirstOrDefault(s => s.Id == e.Id) is { } shot) { var d = new Dart(this, f, shot); darts.Add(d); G.World.AddChild(d); if (e.Blow!.End) Sounds.Play($"spell/{e.Blow.Spell}/cast", f.GlobalPosition); else Sounds.Play("spell/Arcane Explosion/cast", f.GlobalPosition, -13); } break;
             case What.Clash: if (darts.FirstOrDefault(d => d.Id == e.Id) is { } hit) { darts.Remove(hit); hit.End(e.Amount > 0); } break;
             case What.Drops: f.Calls(e.Blow!, At(e.At, 0)); break; case What.Drop: Shake(.24f); break; case What.Slips: f.Slips(e.Blow!, At(e.At, 0)); break;
+            case What.Round when Boss is not null: Clear(); A.Fresh(); B.Fresh(); greet = 2; gong = 2.1f; anew = 3; Camera(.016f, true); break;
             case What.Round: Clear(); A.Fresh(); B.Fresh(); Bout.IntroTime = Bout.Round == 1 && Bill.Realm != "" ? 3.4f : 1.5f; Hud.Said($"Round {Bout.Round}", Bout.Round == 1 ? 2.1f : .25f, 1.1f); gong = Bout.Round == 1 ? 2.1f : .25f; if (Bout.Round == 1) { greet = 0; } anew = 3; Camera(.016f, true); break;
             case What.Fight: Hud.Said("Fight!", 0, .8f); Sounds.Play("match/fight", null, -4); Crowd(-9); break;
-            case What.Out: Hud.Said(e.Who.Foe.Health >= 100 ? "Perfect" : "K.O.", .12f, 1.8f); Slow(1.25f, .18f); Shake(.5f); fallen = f; Sounds.Play("spell/Execute/cast", f.GlobalPosition, 3); Crowd(-2); break; case What.Time: Hud.Said("Time", 0, 1.6f); Sounds.Play("match/gong", null, -4); break; case What.Wins: f.Cheers(); Hud.Said($"{f.Class} wins", .1f, 2.2f); victor = f; if (e.Text == "all") { Sounds.Play("match/victory", null, -5); Crowd(0); } break;
+            case What.Out when f.Boss is not null: Hud.Said("Slain", .3f, 2.6f); Slow(1.6f, .16f); Shake(.9f); fallen = f; f.Growls("death", 5); Sounds.Play("spell/Execute/cast", f.GlobalPosition, 3); Crowd(0); break; case What.Out: if (Boss is not null) B.Growls("slay", 4); Hud.Said(e.Who.Foe.Health >= 100 ? "Perfect" : "K.O.", .12f, 1.8f); Slow(1.25f, .18f); Shake(.5f); fallen = f; Sounds.Play("spell/Execute/cast", f.GlobalPosition, 3); Crowd(-2); break; case What.Time: Hud.Said("Time", 0, 1.6f); Sounds.Play("match/gong", null, -4); break; case What.Wins: if (f.Boss is null) f.Cheers(); if (Boss is null) Hud.Said($"{f.Class} wins", .1f, 2.2f); else if (f.Boss is not null) Hud.Said("Defeated", .1f, 2.4f); victor = f; if (e.Text == "all") { Sounds.Play("match/victory", null, -5); Crowd(0); } break;
         }
     }
     /// <summary>The people on the stands, never twice in a short time.</summary>
-    void Crowd(float louder) { if (Bout.Total - cheered < 2.5f && louder < 0) return; cheered = Bout.Total; Sounds.Play("match/crowd", null, louder - 3); }
+    void Crowd(float louder) { if (G.Showing || Bout.Total - cheered < 2.5f && louder < 0) return; cheered = Bout.Total; Sounds.Play("match/crowd", null, louder - 3); }
     float gong = -1, cheered = -9; int greet; Fighter? fallen, victor; static Color Tone(Fighter f) => f.Class switch { "Paladin" => new(1, .80f, .36f), "Shaman" => new(.36f, .66f, 1), "Mage" => new(1, .42f, .88f), "Priest" => new(.86f, .72f, 1), _ => new(1, .36f, .16f) };
     void Begin(Fighter f, Duel.Run run)
     {
         Greats++; var s = run.What; var m = Fx.Moment(f.Class, s.Nr); f.Moment = m; Fx.Kindle(f, Tone(f), s.Level); Sounds.Play("glint", f.GlobalPosition, 2); Hud.Great(f, s); m.Begin(this, f, run); moments.Add((m, run.Clock));
     }
     /// <summary>Everything that is under way is taken away: a new round.</summary>
-    void Clear() { foreach (var (m, _) in moments) { m.Break(); m.Leave(); if (m.By!.Moment == m) m.By.Moment = null; } moments.Clear(); foreach (var d in darts) d.End(false); darts.Clear(); fallen = victor = null; }
-    public void Finish() { Clear(); Engine.TimeScale = 1; Hud.QueueFree(); QueueFree(); }
+    void Clear() { foreach (var (m, _) in moments) { m.Break(); m.Leave(); if (m.By!.Moment == m) m.By.Moment = null; } moments.Clear(); foreach (var d in darts) d.End(false); darts.Clear(); Douse(); fallen = victor = null; }
+    public void Finish() { Clear(); G.Eye.HOffset = 0; RenderingServer.GlobalShaderParameterSet("wow_room_soft", 0f); Engine.TimeScale = 1; Hud.QueueFree(); QueueFree(); }
 
     // ───────────── camera ─────────────
     float trauma, side = float.NaN, dist = 9, tilt = 8, wide = 46, great, lean, down; Vector3 look, seenAt; Fighter? close; float[] view = [90, 8, 9, 1.4f, 0, 46];
@@ -157,6 +161,7 @@ public sealed partial class Match : Node3D
     }
     int anew; void Camera(float dt, bool jump)
     {
+        if (Boss is not null) { Overlook(dt, jump); return; }
         /* A round begins with the first fighter on the left, under their own bar. The bodies stand there one picture later. */ if (anew > 0) { anew--; jump = true; }
         // From the side, so that both can be seen, as far away as they need. It turns with them and never cuts.
         Vector3 a = A.GlobalPosition, b = B.GlobalPosition; var d = (b - a) with { Y = 0 }; float far = d.Length(), low = (Ground(Flat(a)) + Ground(Flat(b))) / 2, top = Math.Max(a.Y, b.Y) - low - .3f; foreach (var (m, _) in moments) if (!m.Broken && m.Run is { } r && r.What.Goes.Length > 0) { /* Whoever leaps is awaited where the leap goes. */ float soon = (r.Hot ? Math.Max(m.Clock, r.What.Commit) : m.Clock) + .42f; top = Math.Max(top, r.What.Gone(soon).Y); } if (far > .05f) { var way = d / far; var back = new Vector3(-way.Z, 0, way.X); float want = Mathf.Atan2(back.X, back.Z); if (float.IsNaN(side) || jump) side = want; if (Math.Abs(Mathf.AngleDifference(side, want)) > Mathf.Pi / 2) want += Mathf.Pi; if (!jump) want = Best(want, far, Flat(a), Flat(b), dt); float turn = Mathf.AngleDifference(side, want), step = turn * (1 - MathF.Exp(-dt * (sweep && lean > .4f ? /* Nobody sees it turn while it is close to the hero. */ 11 : 3.4f * Math.Clamp(far / 3, .15f, 1)))), most = sweep && lean > .4f ? 7 : shut ? 4.2f : 2.2f; side += Math.Clamp(step, -dt * most, dt * most); }

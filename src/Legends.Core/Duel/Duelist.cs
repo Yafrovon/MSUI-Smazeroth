@@ -15,7 +15,7 @@ public static class Feel
 }
 
 /// <summary>What arrives at somebody, wherever it came from.</summary>
-public readonly record struct Harm(float Damage, float Stun, float Push, float Up, float Away, float Crush, float Chip, float High, bool Heavy, string? Spell, float Hold = 0, bool Down = false, bool Super = false, bool Shot = false, bool Low = false);
+public readonly record struct Harm(float Damage, float Stun, float Push, float Up, float Away, float Crush, float Chip, float High, bool Heavy, string? Spell, float Hold = 0, bool Down = false, bool Super = false, bool Shot = false, bool Low = false, /* out of the ground: no guard helps */ bool Floor = false);
 
 /// <summary>A super move on its way.</summary>
 public sealed class Run(Super what, Vector2 at, float yaw)
@@ -28,7 +28,7 @@ public sealed class Run(Super what, Vector2 at, float yaw)
 }
 
 /// <summary>One of the two. Holds what it is doing; the `Bout` says what becomes of it.</summary>
-public sealed class Duelist
+public sealed partial class Duelist
 {
     public readonly int Side; public readonly Kit Kit; public string Class => Kit.Class; public Super[] Supers; public Duelist Foe = null!; internal Bout Bout = null!;
     public Vector2 Pos, Going; public float High, Up, Yaw; public float Health = 100, Meter = 0, Guard = 100, Dodges = Feel.Dodges; public int Won;
@@ -43,7 +43,7 @@ public sealed class Duelist
     public float Takes = 1, Spared; public bool Waits;
     public int Tried, Met, Warded, Dodged, Jumps; public float Dealt; public readonly Dictionary<string, (int Tried, int Met, float Damage)> Used = [];
     public Duelist(int side, Kit kit, Super[]? supers = null) { Side = side; Kit = kit; Supers = supers ?? Duel.Supers.Chosen(kit.Class); }
-    internal void Reset(Vector2 at, float yaw) { Pos = at; Yaw = yaw; High = Up = 0; Going = default; Health = 100; Guard = 100; Dodges = Feel.Dodges; Now = Act.Free; Clock = 0; Chain = ""; Run = null; Combo = 0; ComboDamage = 0; Juggles = 0; Stop = 0; next = null; slideLeft = 0; walled = false; Wish = default; WantGuard = false; Idle = 0; }
+    internal void Reset(Vector2 at, float yaw) { Pos = at; Yaw = yaw; High = Up = 0; Part = 0; quiet = 0; Going = default; Health = 100; Guard = 100; Dodges = Feel.Dodges; Now = Act.Free; Clock = 0; Chain = ""; Run = null; Combo = 0; ComboDamage = 0; Juggles = 0; Stop = 0; next = null; slideLeft = 0; walled = false; Wish = default; WantGuard = false; Idle = 0; }
 
     // ───────────── buttons ─────────────
     /// <summary>`L` light, `H` heavy, `J` jump, `D` dodge, `G` throw, `M` the class's rush, `1` `2` `3` the supers. What is pressed too early waits a moment.</summary>
@@ -72,11 +72,11 @@ public sealed class Duelist
     {
         Chain = chain ?? path; var a = Kit.Strings[path]; var d = Foe.Pos - Pos; float far = d.Length(); if (far > .05f && a.Way != Way.Slip) Yaw = MathF.Atan2(d.X, d.Y); Begin(Act.Attack, a.Long + (a.Count - 1) * a.Gap); Blow = a; struck = 0; Tried++; var u = Used.GetValueOrDefault(a.Name); Used[a.Name] = (u.Tried + 1, u.Met, u.Damage); Idle = 0;
         // A step towards the opponent, never through them.
-        if (a.Lunge > 0 && !Air && far < a.Reach + 2.6f) { float step = Math.Clamp(far - 1.5f, 0, a.Lunge + 1.1f); if (step > .05f && (Wish.LengthSquared() < .04f || Vector2.Dot(Wish, d) > -.2f * far)) Shove(d / far * step / a.Lead, a.Lead); } Bout.Tell(What.Begins, this, a);
+        if (a.Lunge > 0 && !Air && far < a.Reach + Foe.Girth + 2.1f) { float step = Math.Clamp(far - Touch - .5f, 0, a.Lunge + 1.1f); if (step > .05f && (Wish.LengthSquared() < .04f || Vector2.Dot(Wish, d) > -.2f * far)) Shove(d / far * step / a.Lead, a.Lead); } Bout.Tell(What.Begins, this, a);
     }
     bool Great(Super s)
     {
-        if (Waits || Meter < s.Cost || Air || !(Open || Now == Act.Attack && Touched) || Now == Act.Guarded) return false; Meter -= s.Cost; Chain = ""; var d = Foe.Pos - Pos; Yaw = MathF.Atan2(d.X, d.Y); Begin(Act.Super, 99); bool hot = Foe.Now is Act.Hurt or Act.Flying or Act.Dazed; Run = new Run(s, Pos, Yaw) { Spot = Foe.Pos, Hot = hot }; float far_ = Apart; if (hot) Foe.Reel(s.Until(s.Arrives(s.Fixed ? far_ : MathF.Min(far_, s.Far))) - s.Until(s.Commit) + .12f); Bout.Runs.Add((this, Run)); Bout.Hush = Feel.Hush; Bout.Quiet = this; var u = Used.GetValueOrDefault(s.Name); Used[s.Name] = (u.Tried + 1, u.Met, u.Damage); Tried++; Idle = 0; Bout.Tell(What.Great, this, text: s.Name); return true;
+        if (Waits || Meter < s.Cost || Air || !(Open || Now == Act.Attack && Touched) || Now == Act.Guarded) return false; Meter -= s.Cost; Chain = ""; var d = Foe.Pos - Pos; Yaw = MathF.Atan2(d.X, d.Y); bool hot = Foe.Now is Act.Hurt or Act.Flying or Act.Dazed || Foe.Boss is not null && Now == Act.Attack && Touched; Begin(Act.Super, 99); Run = new Run(s, Pos, Yaw) { Spot = Foe.Pos, Hot = hot }; float far_ = Apart; if (hot && Foe.Boss is null) Foe.Reel(s.Until(s.Arrives(s.Fixed ? far_ : MathF.Min(far_, s.Far))) - s.Until(s.Commit) + .12f); Bout.Runs.Add((this, Run)); Bout.Hush = Feel.Hush; Bout.Quiet = this; var u = Used.GetValueOrDefault(s.Name); Used[s.Name] = (u.Tried + 1, u.Met, u.Damage); Tried++; Idle = 0; Bout.Tell(What.Great, this, text: s.Name); return true;
     }
     public bool Can(int nr) => !Waits && Meter >= Supers[nr].Cost;
     internal void Shove(Vector2 v, float time) { slide = v; slideLeft = time; }
@@ -100,17 +100,17 @@ public sealed class Duelist
     // ───────────── one step ─────────────
     internal void Tick(float dt)
     {
-        if (next is not null) { nextLeft -= dt; if (nextLeft <= 0) next = null; } if (Stop > 0) { Stop -= dt; return; } Clock += dt; chainLeft -= dt; calm += dt; if (Now != Act.Dodge) Dodges = MathF.Min(Feel.Dodges, Dodges + dt / Feel.DodgeRefill);
-        if (Guarding) { GuardFor += dt; Guard = MathF.Max(1, Guard - dt * 7); } else { GuardFor = 0; if (calm > .7f) Guard = MathF.Min(100, Guard + dt * 26); } if (Now == Act.Free && Wish.LengthSquared() < .1f || Guarding) Idle += dt; else if (Now is not (Act.Down or Act.Held or Act.Hurt)) Idle = 0;
+        if (next is not null) { nextLeft -= dt; if (nextLeft <= 0) next = null; } if (Stop > 0) { Stop -= dt; return; } Clock += dt; chainLeft -= dt; calm += dt; if (Boss is not null) Mend(dt); if (Now != Act.Dodge) Dodges = MathF.Min(Feel.Dodges, Dodges + dt / Feel.DodgeRefill);
+        if (Guarding) { GuardFor += dt; Guard = MathF.Max(1, Guard - dt * 7); } else { GuardFor = 0; if (calm > .7f && Boss is null) Guard = MathF.Min(100, Guard + dt * 26); } if (Now == Act.Free && Wish.LengthSquared() < .1f || Guarding) Idle += dt; else if (Now is not (Act.Down or Act.Held or Act.Hurt)) Idle = 0;
         var to = Foe.Pos - Pos; float far = to.Length(); var v = Vector2.Zero; if (next is not null) Try(); var wish = Wish.LengthSquared() > 1 ? Vector2.Normalize(Wish) : Wish;
         switch (Now)
         {
-            case Act.Free: { Face(to, dt); v = Guarding ? wish * Feel.Guarding : Walk(wish, to); if (Air) v = Going = Vector2.Lerp(Going, v, MathF.Min(1, dt * 5)); break; }
+            case Act.Free: { if (Boss is null) Face(to, dt); else Swivel(to, dt); v = Guarding ? wish * Feel.Guarding : Walk(wish, to); if (Air) v = Going = Vector2.Lerp(Going, v, MathF.Min(1, dt * 5)); break; }
             case Act.Attack:
             {
-                var a = Blow!; float pace = a.Heavy ? Feel.Heavy : Feel.Light; if (a.Way == Way.Rush && !landed) { bool there = far < 1.9f; if (there || Clock > a.Reach / a.Speed + a.Lead) { landed = true; Clock = MathF.Max(Clock, a.Lead); if (there) Bout.Land(this, a); Length = Clock + a.Rest; dash = default; } else { if (far > .1f) { dash = to / far * a.Speed; Yaw = MathF.Atan2(to.X, to.Y); } v = dash; } break; }
+                var a = Blow!; float pace = a.Walks ? 1 : a.Heavy ? Feel.Heavy : Feel.Light; if (Boss is not null && a.Way == Way.Rush && !landed) { v = Storm(a, far); break; } if (a.Way == Way.Rush && !landed) { bool there = far < Touch + .9f; if (there || Clock > a.Reach / a.Speed + a.Lead) { landed = true; Clock = MathF.Max(Clock, a.Lead); if (there) Bout.Land(this, a); Length = Clock + a.Rest; dash = default; } else { if (far > .1f) { dash = to / far * a.Speed; Yaw = MathF.Atan2(to.X, to.Y); } v = dash; } break; }
                 if (!landed && Clock >= a.Lead) { landed = true; struck = 1; if (a.Slam && Air) { landed = false; Up = -30; } else Bout.Land(this, a); } else if (landed && a.Way != Way.Rush && struck < a.Count && Clock >= a.Lead + struck * a.Gap) { struck++; Bout.Land(this, a); }
-                if (Now != Act.Attack) break; if (!a.Raised || Clock < a.Lead - .12f) v = Walk(wish, to) * pace; if (far < 1.7f && Vector2.Dot(v, to) > 0) v -= to / far * Vector2.Dot(v, to) / far; if (Air) { v = Going = Vector2.Lerp(Going, v, MathF.Min(1, dt * 4)); if (!a.Slam && !landed) Up = MathF.Max(Up, -1); }
+                if (Now != Act.Attack) break; if (!a.Raised || Clock < a.Lead - .12f) v = Walk(wish, to) * pace; if (far < Touch + .7f && Vector2.Dot(v, to) > 0) v -= to / far * Vector2.Dot(v, to) / far; if (Air) { v = Going = Vector2.Lerp(Going, v, MathF.Min(1, dt * 4)); if (!a.Slam && !landed) Up = MathF.Max(Up, -1); }
                 if (Clock >= Length && landed) Free(Feel.Wait); break;
             }
             case Act.Dodge: { float k = MathF.Min(1, Clock / Feel.DodgeTime); v = k >= 1 ? wish * 3 : dash * (Feel.DodgeLength / Feel.DodgeTime) * (1.45f - .9f * k); if (Clock >= Length) Free(0); break; }
@@ -123,7 +123,7 @@ public sealed class Duelist
             case Act.Super: if (Run is null || Run.Loose) Free(0); break;
         }
         if (Now == Act.Flying) { v = Going; Going *= MathF.Exp(-dt * .5f); }
-        if (slideLeft > 0) { float k = MathF.Min(dt, slideLeft) / dt; slideLeft -= dt; v = Now is Act.Hurt or Act.Guarded or Act.Dazed ? slide * k * (.35f + 3.2f * MathF.Max(0, slideLeft)) : Vector2.Dot(slide, v) > slide.LengthSquared() ? v : slide * k; } if (Now is not (Act.Held or Act.Super)) { Pos += v * dt; Moving = v; } else Moving = default;
+        if (slideLeft > 0) { float k = MathF.Min(dt, slideLeft) / dt; slideLeft -= dt; v = Now is Act.Hurt or Act.Guarded or Act.Dazed ? slide * k * (.35f + 3.2f * MathF.Max(0, slideLeft)) : Vector2.Dot(slide, v) > slide.LengthSquared() ? v : slide * k; } if (Boss is { Fixed: true }) Moving = default; else if (Now is not (Act.Held or Act.Super)) { Pos += v * dt; Moving = v; } else Moving = default;
         if (Now is not (Act.Held or Act.Super) && (Air || Now == Act.Flying))
         {
             floats -= dt; hangs -= dt; if (Now == Act.Flying && hangs > 0) { /* A great move that comes out of a string keeps whoever flies where its first strike finds them. */ Up += ((.6f - High) * 8 - Up) * MathF.Min(1, dt * 12); High = MathF.Max(.05f, High + Up * dt); return; }

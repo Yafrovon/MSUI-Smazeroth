@@ -111,6 +111,8 @@ public sealed class PackGear
                 foreach (JsonNode? slot in capeSlots) ReplaceTexture(scene, "mat_" + slot!.GetValue<int>(), _pack.LoadTexture(cloak));
         Attach(scene, items, race, sex);
     }
+    /// <summary>Legends: one piece on a body that no outfit dresses, such as the helmet of a boss.</summary>
+    public void Wear(Node3D scene, string id, string? race, string? sex) { if (_items.TryGetValue(id, out var item)) Attach(scene, [item], race, sex); }
     private void Attach(Node3D scene, JsonObject[] items, string? race, string? sex)
     {
         foreach (JsonObject item in items)

@@ -1,8 +1,11 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Arpg.Client.World;
 using Arpg.Core;
 using Godot;
 using Legends.Core;
+using Boss = Legends.Duel.Boss;
+using PackAsset = Arpg.Client.PackAsset;
 namespace Legends;
 
 /// <summary>What a weapon or piece of armour looks like. Its model is in the gear pack under the same name.</summary>
@@ -11,7 +14,9 @@ public sealed record Look(int entry, string name, string slot, int kind, int sor
 /// <summary>Real models from the 2.4.3 client: heroes with what they wear, and creatures with what they hold.</summary>
 public static class Cast
 {
-    static RegionPack heroes = null!, mounts = null!; static RegionPack[] creatures = []; static PackGear gear = null!; static PackAppearance looks = null!; static readonly Dictionary<string, PackCharacter> bodies = []; static readonly Queue<string> order = new(); public static Dictionary<string, Look> Items = []; static Task? reading;
+    static RegionPack heroes = null!, mounts = null!; static RegionPack[] creatures = []; static PackGear gear = null!; static PackGear? sets; /// <summary>Whether the armour and the bosses of the campaign have been taken out of the client.</summary>
+    public static bool Campaign => sets is not null && Directory.Exists(Main.Work + "packs/bosses");
+    static PackGear From(string id) => sets?.HasItem(id) == true && !gear.HasItem(id) ? sets : gear; static PackAppearance looks = null!; static readonly Dictionary<string, PackCharacter> bodies = []; static readonly Queue<string> order = new(); public static Dictionary<string, Look> Items = []; static Task? reading;
     static T Need<T>(T? v, string? error) where T : class => v ?? throw new InvalidDataException(error);
     public static Task Prepare() => reading ??= Task.Run(() =>
     {
@@ -20,7 +25,7 @@ public static class Cast
         mounts = Open("mounts");
         string game = Main.Work + "game/";
         bool arena = File.Exists(game + "arena-items.json");
-        creatures = arena ? [Open("spirits")] : [Open("hellfire-creatures"), Open("hellfire-creatures-2")];
+        creatures = arena ? [Open("spirits")] : [Open("hellfire-creatures"), Open("hellfire-creatures-2")]; if (Directory.Exists(Main.Work + "packs/bosses")) creatures = [.. creatures, Open("bosses")];
         gear = Need(PackGear.Open(Main.Work + (arena ? "packs/arena-gear" : "packs/hellfire-gear"), out var e1), e1);
         looks = Need(PackAppearance.Open(Main.Work + "packs/heroes", out var e2), e2);
         if (File.Exists(game + "creation.json")) looks.LoadCreationOptions(game + "creation.json");
@@ -37,6 +42,11 @@ public static class Cast
             Items = d.RootElement.GetProperty("items").Deserialize<Dictionary<string, Look>>()!;
             Data.Read();
         }
+        if (Directory.Exists(Main.Work + "packs/campaign-gear") && File.Exists(game + "campaign-items.json"))
+        {
+            sets = Need(PackGear.Open(Main.Work + "packs/campaign-gear", out var e3), e3); foreach (var (id, b) in JsonSerializer.Deserialize<Dictionary<int, Base>>(File.ReadAllText(game + "campaign-items.json"))!) { b.Id = id; Goods.All.TryAdd(id, b); Items.TryAdd($"item-{id}", new Look(id, b.name, Slots.Of(b.slot).ToString(), b.slot, b.sub, b.Weapon)); }
+            foreach (var (id, hat) in JsonSerializer.Deserialize<Dictionary<int, uint[][]>>(File.ReadAllText(game + "campaign-helmets.json"))!) CharacterGeosetRules.Helmets.TryAdd(id, hat);
+        }
     });
     // Cached prototypes never enter the scene tree, so Godot cannot free them on quit.
     public static void Release()
@@ -47,7 +57,7 @@ public static class Cast
         bodies.Clear();
         foreach (var task in coming.Values) if (task.IsCompletedSuccessfully) task.Result.Dispose();
         coming.Clear();
-        gear?.Dispose();
+        gear?.Dispose(); sets?.Dispose();
         PackGltfCache.Clear();
         AssetCache.Clear();
     }
@@ -63,7 +73,7 @@ public static class Cast
     public static CharacterInstance Hero(Life l, string[] worn)
     {
         AppearanceReference Ask(string race) => looks.Normalize(new() { Race = race, Sex = l.Sex, SkinId = l.Look[0], FaceId = l.Look[1], HairStyleId = l.Look[2], HairColorId = l.Look[3], FacialHairId = l.Look[4] }); var look = Ask(l.Race); string Id(string race) => $"models/heroes/{race.ToLowerInvariant().Replace(' ', '-')}-{l.Sex.ToLowerInvariant()}"; string id = Id(l.Race); if (heroes.Find(id) is null) { id = Id(Seen(l.Race)); look = Ask(Seen(l.Race)); }
-        return Ready(Body(heroes, id).Instantiate("natural", gear, worn, looks, look, preview: true));
+        /* One body is dressed out of one chest: the sets of the campaign are all in theirs. */ var chest = sets is { } s && worn.Count(s.HasItem) > worn.Count(gear.HasItem) ? s : gear; return Ready(Body(heroes, id).Instantiate("natural", chest, [.. worn.Where(chest.HasItem)], looks, look, preview: true));
     }
     /// <summary>A weapon by itself, to lie on the ground.</summary>
     public static Node3D? Held(string id) { if (gear.FloorAsset(id) is not { } asset) return null; var n = gear.Model(asset); VanillaWorldMaterials.Apply(n, true); return n; }
@@ -79,16 +89,36 @@ public static class Cast
     /// <summary>The same question without asking for it; whoever is done in the background moves in.</summary>
     public static bool Ready_(int display) { string id = $"models/vanilla/creature/{display}"; if (coming.TryGetValue(id, out var t) && t.IsCompleted) Soon(display); return bodies.ContainsKey(id) || broken.Contains(id) || !Known(display); }
     static void Mind(string id) { order.Enqueue(id); if (order.Count > 80 && bodies.Remove(order.Dequeue(), out var old)) old.Dispose(); }
+    /// <summary>What a creature wears as pieces of their own, on its head and shoulders. The client names them by look.</summary>
+    static IEnumerable<(string Slot, int Look)> Pieces(PackAsset body) => body.Metadata?["equipment"] is JsonArray l ? l.OfType<JsonObject>().Select(e => (e["slot"]!.GetValue<string>(), e["displayId"]!.GetValue<int>())).Where(e => e.Item1 is "Head" or "Shoulder") : [];
+    static (string? Race, string? Sex) People(PackAsset body) => body.Metadata?["characterAppearance"] is JsonObject c ? (c["raceId"]!.GetValue<int>() switch { 1 => "Human", 2 => "Orc", 3 => "Dwarf", 4 => "Night Elf", 5 => "Undead", 6 => "Tauren", 7 => "Gnome", 8 => "Troll", 10 => "Blood Elf", 11 => "Draenei", _ => null }, c["sexId"]!.GetValue<int>() == 1 ? "Female" : "Male") : (null, null);
+    /// <summary>Hair, beard and ears that a helmet covers are taken off before the body is made. Only for bodies whose helmet is really there.</summary>
+    static void Bare(PackAsset body)
+    {
+        if (sets is null || body.Metadata?["visibleGeosets"] is not JsonArray seen || body.Metadata["characterAppearance"] is not JsonObject c) return; foreach (var (slot, look) in Pieces(body)) if (slot == "Head" && sets.HasItem($"look-{look}") && CharacterGeosetRules.Helmets.TryGetValue(look, out var masks)) { var left = seen.Select(x => x!.GetValue<int>()).ToHashSet(); CharacterGeosetRules.ApplyHelmet(left, masks[c["sexId"]!.GetValue<int>() == 1 ? 1 : 0], (uint)c["raceId"]!.GetValue<int>()); body.Metadata["visibleGeosets"] = new JsonArray([.. left.Order().Select(x => (JsonNode)x)]); }
+    }
+    static void Dress(CharacterInstance a, PackAsset body) { if (sets is null) return; var (race, sex) = People(body); foreach (var (_, look) in Pieces(body)) sets.Wear(a.Root, $"look-{look}", race, sex); }
+    /// <summary>Looks that are named in the client but have no shape there: Grand Widow Faerlina's helmet.</summary>
+    static readonly int[] shapeless = [17731];
+    /// <summary>What a boss should have on it and does not: helmet, shoulders and weapons. Empty is good.</summary>
+    public static string[] Lacks(Boss b)
+    {
+        string id = $"models/vanilla/creature/{b.Look}"; if (creatures.FirstOrDefault(p => p.Find(id) is not null)?.Find(id) is not { } body || Creature(b.Look, [.. b.Held.Select(i => $"item-{i}")]) is not { } a) return ["the body"]; var on = PackGltf.FindNodes<Node3D>(a.Root).Where(n => n.HasMeta("gear_item")).Select(n => n.GetMeta("gear_item").AsString()).ToHashSet(); int hands = PackGltf.FindNodes<Node3D>(a.Root).Count(n => n.Name.ToString().StartsWith("held")); string[] all = [.. Pieces(body).Where(p => !on.Contains($"look-{p.Look}") && !shapeless.Contains(p.Look)).Select(p => $"{p.Slot} {p.Look}"), .. hands < b.Held.Length ? new[] { $"{b.Held.Length - hands} of {b.Held.Length} weapons" } : []]; a.Root.Free(); return all;
+    }
     public static CharacterInstance? Creature(int display, IReadOnlyList<string> held, float size = 1)
     {
-        string id = $"models/vanilla/creature/{display}"; if (creatures.FirstOrDefault(p => p.Find(id) is not null) is not { } pack) return null; if (!bodies.ContainsKey(id)) Mind(id); var a = Body(pack, id).Instantiate("natural"); Ready(a); if (size > 0 && Math.Abs(size - 1) > .01f) a.Root.Scale *= size;
+        string id = $"models/vanilla/creature/{display}"; if (creatures.FirstOrDefault(p => p.Find(id) is not null) is not { } pack) return null; if (!bodies.ContainsKey(id)) { Mind(id); Bare(pack.Find(id)!); } var a = Body(pack, id).Instantiate("natural"); Dress(a, pack.Find(id)!); Ready(a); if (size > 0 && Math.Abs(size - 1) > .01f) a.Root.Scale *= size;
         for (int i = 0; i < held.Count; i++)
         {
-            if (!Items.TryGetValue(held[i], out var item) || gear.FloorAsset(held[i]) is not { } asset) continue; bool bow = item.slot == "Ranged", shield = item.kind == 14; int socket = shield ? 0 : bow ? 2 : i == 0 ? 1 : 2; if (i > 0 && !bow && !shield && a.Root.FindChild("held2", true, false) is not null) continue;
-            if (a.Root.FindChild("Attachment_" + socket, true, false) is not { } hand) continue; var n = gear.Model(asset); n.Name = "held" + socket; n.SetMeta("gear_slot", socket == 1 ? "MainHand" : "OffHand"); hand.AddChild(n); VanillaWorldMaterials.Apply(n, true);
+            if (!Items.TryGetValue(held[i], out var item) || From(held[i]) is not { } chest || chest.FloorAsset(held[i]) is not { } asset) continue; bool bow = item.slot == "Ranged", shield = item.kind == 14; int socket = shield ? 0 : bow ? 2 : i == 0 ? 1 : 2; if (i > 0 && !bow && !shield && a.Root.FindChild("held2", true, false) is not null) continue;
+            if (a.Root.FindChild("Attachment_" + socket, true, false) is not { } hand) continue; var n = chest.Model(asset); n.Name = "held" + socket; n.SetMeta("gear_slot", socket == 1 ? "MainHand" : "OffHand"); hand.AddChild(n); VanillaWorldMaterials.Apply(n, true);
         }
         return a;
     }
+    /// <summary>How high a body stands as the client makes it: up to its highest bone.</summary>
+    public static float Height(CharacterInstance a) { float top = .5f; foreach (var s in PackGltf.FindNodes<Skeleton3D>(a.Root)) for (int i = 0; i < s.GetBoneCount(); i++) top = Math.Max(top, s.GetBoneGlobalRest(i).Origin.Y); return top * a.Root.Scale.Y; }
+    /// <summary>How far it reaches to the side, from one end to the other.</summary>
+    public static float Broad(CharacterInstance a) { float most = .3f; foreach (var s in PackGltf.FindNodes<Skeleton3D>(a.Root)) for (int i = 0; i < s.GetBoneCount(); i++) { var o = s.GetBoneGlobalRest(i).Origin; most = Math.Max(most, Math.Max(Math.Abs(o.X), Math.Abs(o.Z) * .8f)); } return most * 2 * a.Root.Scale.X; }
     /// <summary>Animals to ride and totems.</summary>
     public static CharacterInstance? Mount(int display) { string id = $"models/vanilla/creature/{display}"; return mounts.Find(id) is null ? null : Ready(Body(mounts, id).Instantiate("natural")); }
     static CharacterInstance Ready(CharacterInstance a) { VanillaWorldMaterials.Apply(a.Root, true); a.Root.Scale = Vector3.One * a.Scale; return a; }
