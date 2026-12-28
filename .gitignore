@@ -1,0 +1,33 @@
+# Everything made from the game client stays local.
+_work/
+.godot/
+bin/
+obj/
+*.import
+*.uid
+
+# Local SDKs, settings, Python caches and generated media.
+__pycache__/
+*.py[cod]
+.venv/
+.vs/
+.idea/
+*.user
+.env
+.env.*
+*.mpq
+*.MPQ
+*.dbc
+*.blp
+*.m2
+*.wmo
+*.adt
+*.glb
+*.sqlite*
+*.mp4
+*.avi
+*.wav
+*.mp3
+*.ttf
+*.exe
+*.dll

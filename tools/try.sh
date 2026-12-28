@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Runs the game off-screen by itself. Usage: tools/try.sh --try=fight --hero=Mage. Log goes to _work/logs, cut at 400 lines. FAST=1 steps sixty times for every second of the game, as a film does, however long a picture takes.
+root="$(cd "$(dirname "$0")/.." && pwd)"; godot="${GODOT:-godot}"
+mkdir -p "$root/_work/logs"; log="$root/_work/logs/$(echo "$*" | tr -c 'A-Za-z0-9\n' '-').log"; size=1600x900; [[ "$*" == *--poses* ]] && size=1600x1500; extra=""; [[ "$*" == *--try=quests* || "$*" == *--try=packs* || "$*" == *--try=crawl* ]] && { extra="--disable-vsync --max-fps 160"; [[ "$*" == *--film* ]] || size=640x360; }; [ -n "$FAST" ] && { extra="$extra --disable-vsync --fixed-fps 60"; set -- "$@" --stepped; }
+cd "$root" && timeout ${LIMIT:-75} "$godot" --path godot --position -4000,-4000 --resolution $size $extra -- "$@" 2>&1 | head -400 > "$log"; echo "== $*"; grep -vE "^\s*$|^Godot Engine|^Vulkan|^OpenGL|PagedAllocator|never freed|~ShaderRD|instance dependency|~Dependency|GPU-compressed|C# backtrace|^ +\[[0-9]+\]|MultiMesh interpolation|multimesh_set_buffer" "$log" | cut -c1-420 | head -${LINES_MAX:-45}

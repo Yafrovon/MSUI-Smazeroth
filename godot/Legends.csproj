@@ -1,0 +1,13 @@
+<Project Sdk="Godot.NET.Sdk/4.6.3">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS1591;CS0649;CS0169</NoWarn>
+    <AssemblyName>Legends</AssemblyName>
+    <RootNamespace>Legends</RootNamespace>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../src/Legends.Core/Legends.Core.csproj" /></ItemGroup>
+</Project>

@@ -1,0 +1,81 @@
+# MSUI: Smazeroth
+
+Smazeroth is a local fighting game for one or two players set in Nagrand Arena. Choose a Warrior, Paladin, Mage, Shaman or Priest. Each class has ten great moves. Pick three for the match, set the computer's difficulty and fight the best of three 60-second rounds.
+
+## Build and play on Windows
+
+You need your own **World of Warcraft: The Burning Crusade 2.4.3** installation with its original `Data` folder and MPQ archives. Setup reads that folder and writes to `_work/` in this checkout. No server, account, database export or sibling project is needed for the arena.
+
+Install Git, the .NET 9 SDK, Python 3.12 and the **.NET edition of Godot 4.6.3**. Keep Godot's support files beside its executable. Run the following in PowerShell, replacing both example paths with your own.
+
+```powershell
+git clone https://github.com/Yafrovon/MSUI-Smazeroth.git
+cd MSUI-Smazeroth
+python -m pip install Pillow
+python tools/setup.py "D:\Games\World of Warcraft 2.4.3"
+$env:GODOT = "D:\Godot\Godot_v4.6.3-stable_mono_win64.exe"
+.\Play.cmd
+```
+
+The first build restores NuGet packages, then extracts the fighters, their equipment, effects, icons, sounds and the arena. See `_work/setup.log` for details. You can pass the client's `Data` folder directly. If you change clients, use a fresh clone so cached files stay separate.
+
+For double-click launch, put the full path of your Godot executable on one line in `_work/godot.txt` without quotes, or put `godot.exe` on your PATH. The `GODOT` environment variable takes precedence. Run `Play.cmd` again to rebuild the code and play. Rerun setup after changes to extraction recipes.
+
+## Source and local files
+
+The authored attacks and fifty great moves live in `src/Legends.Core/Duel`, `godot/scripts/Duel` and `godot/scripts/Moments`. The shaders, spell IDs in `data/spells.json` and sound selections in `data/sounds.json` are versioned too. The client supplies the models, textures, effects, fonts and audio. Keep all client files, generated packs, local settings and recordings out of Git.
+
+To build and test the code without a client, run these commands from the project root.
+
+```powershell
+dotnet build godot/Legends.csproj
+dotnet build src/Legends.Bake -c Release
+dotnet test tests/Legends.Tests
+```
+
+The combat tests run without game data. Tests that use the older Hellfire campaign skip automatically when its separate data export is absent. After setup, run `.\Play.cmd --try=fightmenu` to exercise the menu, both players, a great move, pause and rematch selection. Screenshots go to `_work/shots/`.
+
+## Controls
+
+| | First player | Second player | Controller |
+|---|---|---|---|
+| Walk; up and down go around the opponent | W A S D (alone also the arrows) | Arrows | Left stick |
+| Light, heavy | J or left mouse, K or Q or E | Num 4, Num 5 | X, Y |
+| Guard (hold) | L or right mouse | Num 6 or + | LT |
+| Jump, dodge | Space, Shift | Num 0, Num 1 | A, B |
+| Throw, rush | U or F, I or R | Num 2, Num 3 | LB, RB |
+| Great moves for one, two, three sections of the meter | 1, 2, 3 | Num 7, 8, 9 | RT with X, Y, B |
+| Pause | Escape | Escape | Start |
+
+- Strings end in the class's own spells. The page "Moves and keys" lists them.
+- Guard at the last moment and the attacker staggers. A throw goes through every guard; press throw yourself to get out.
+- A dodge gets you out of nearly everything, also out of your own blow, and then that blow does nothing.
+- A great move that comes out of a string which met is ready at once. Thrown out by itself it shows what is coming, and a blow breaks it off.
+- [FINDINGS.md](FINDINGS.md) says for each of the fifty moments whether it works as a great move, and why.
+
+## Developer tools
+
+Run shell scripts with Git Bash. Set `GODOT` to the console executable for logs and `FFMPEG` to the FFmpeg executable for recording, or put both commands on PATH.
+
+Run these commands from the repository root after setup.
+
+```bash
+# Play a seeded match off-screen
+bash tools/try.sh --try=duel --a=Priest --b=Shaman --seed=3
+
+# Show selected great moves against a stationary opponent
+bash tools/try.sh --try=greats --a=Mage --n=1,4
+
+# Record all twenty great moves across three rounds at 1440p60
+bash tools/film.sh showcase --a=Mage --b=Shaman --seed=3 --parade
+```
+
+The film appears in `_work/films/showcase.mp4`. Set `--ga=4,5,2` to pick the first fighter's moves in a regular duel. Use `--rich` to cycle through all ten.
+
+For fast simulations without graphics or client data, run `dotnet run --project tools/duels -c Release -- 200 1.4`. The simulator reports wins and move usage. Run `dotnet run --project tools/duels -c Release -- parade Mage Shaman 1500` to search for seeds where every great move connects.
+
+## Background and license
+
+Smazeroth grew out of MSUI: Legends of Azeroth (branch `moments`, commit `81ca42e`). The shared engine and older RPG development tools remain here. The setup above builds the Nagrand fighting game. The older campaign requires additional data outside this repository.
+
+See [design notes](DESIGN.md), [the GPL license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

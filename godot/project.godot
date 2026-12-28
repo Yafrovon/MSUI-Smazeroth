@@ -1,0 +1,31 @@
+; MSUI: Smazeroth. Game assets stay in ../_work.
+config_version=5
+
+[application]
+config/name="MSUI: Smazeroth"
+config/icon="res://icon.svg"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.6", "C#", "Forward Plus")
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="disabled"
+
+[dotnet]
+project/assembly_name="Legends"
+
+[physics]
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+
+[editor]
+
+; Films take their pictures from Film.cs. The one that the engine writes is only there for the sound, so it may be small.
+movie_writer/mjpeg_quality=0.2
