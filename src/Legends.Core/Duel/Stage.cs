@@ -19,9 +19,7 @@ public sealed class Stage
         [(new(13.9f, -25.5f), 5.8f), (new(-33.7f, -.8f), 5.75f), (new(28.9f, 1.7f), 5.8f), (new(-18.0f, 27.8f), 5.8f)]);
     static IEnumerable<Vector2> Pairs(params float[] v) { for (int i = 0; i < v.Length; i += 2) yield return new(v[i], v[i + 1]); }
     static readonly Dictionary<string, Stage> known = new() { ["nagrand"] = Nagrand };
-    /// <summary>Where the boss of a room stands and where one comes in.</summary>
-    static readonly Dictionary<string, (Vector2 Post, Vector2 Door)> posts = new() { ["monastery"] = (new(0, 9), new(0, -5)), ["stratholme"] = (new(22, 3), new(6, 3)), ["spire"] = (new(0, 8), new(0, 24)), ["moltencore"] = (new(1, 4), new(-4, -15)) };
-    public static Stage Of(string realm) { lock (known) { if (known.TryGetValue(realm, out var s)) return s; if (!Rooms.All.TryGetValue(realm, out var r)) return Nagrand; s = new([.. Pairs(r.Line)], [.. r.Pillars.Select(p => (new Vector2(p.X, p.Z), p.R + Skin * .5f))]); if (posts.TryGetValue(realm, out var at)) { s.Post = at.Post; s.Door = at.Door; } return known[realm] = s; } }
+    public static Stage Of(string realm) { lock (known) { if (known.TryGetValue(realm, out var s)) return s; if (!Rooms.All.TryGetValue(realm, out var r)) return Nagrand; s = new([.. Pairs(r.Line)], [.. r.Pillars.Select(p => (new Vector2(p.X, p.Z), p.R + Skin * .5f))]); s.Post = new(r.Post.X, r.Post.Z); s.Door = new(r.Door.X, r.Door.Z); return known[realm] = s; } }
 
     /// <summary>How much room there is around a place, and the way from the nearest stone. Less than nothing inside of it.</summary>
     public float Room(Vector2 p, out Vector2 inward)

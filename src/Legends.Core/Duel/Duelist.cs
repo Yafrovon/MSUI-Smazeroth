@@ -124,6 +124,7 @@ public sealed partial class Duelist
         }
         if (Now == Act.Flying) { v = Going; Going *= MathF.Exp(-dt * .5f); }
         if (slideLeft > 0) { float k = MathF.Min(dt, slideLeft) / dt; slideLeft -= dt; v = Now is Act.Hurt or Act.Guarded or Act.Dazed ? slide * k * (.35f + 3.2f * MathF.Max(0, slideLeft)) : Vector2.Dot(slide, v) > slide.LengthSquared() ? v : slide * k; } if (Boss is { Fixed: true }) Moving = default; else if (Now is not (Act.Held or Act.Super)) { Pos += v * dt; Moving = v; } else Moving = default;
+        if (Boss is not null) { Soar(dt); return; }
         if (Now is not (Act.Held or Act.Super) && (Air || Now == Act.Flying))
         {
             floats -= dt; hangs -= dt; if (Now == Act.Flying && hangs > 0) { /* A great move that comes out of a string keeps whoever flies where its first strike finds them. */ Up += ((.6f - High) * 8 - Up) * MathF.Min(1, dt * 12); High = MathF.Max(.05f, High + Up * dt); return; }
@@ -134,7 +135,7 @@ public sealed partial class Duelist
     void Face(Vector2 to, float dt) { if (to.LengthSquared() < .01f) return; float want = MathF.Atan2(to.X, to.Y), d = MathF.IEEERemainder(want - Yaw, MathF.Tau); Yaw += d * (1 - MathF.Exp(-dt * Feel.Turn)); }
     /// <summary>Quick towards the opponent, a little less to the side, slowest away from them.</summary>
     Vector2 Walk(Vector2 wish, Vector2 to) { if (wish.LengthSquared() < .01f) return default; float c = to.LengthSquared() < .01f ? 0 : Vector2.Dot(Vector2.Normalize(wish), Vector2.Normalize(to)); return wish * (c > 0 ? Feel.Side + (Feel.Run - Feel.Side) * c : Feel.Side + (Feel.Back - Feel.Side) * -c) * Kit.Pace; }
-    internal void Free(float wait) { Now = Act.Free; Clock = 0; Blow = null; chainLeft = wait; if (wait <= 0) Chain = ""; }
+    public void Free(float wait) { Now = Act.Free; Clock = 0; Blow = null; chainLeft = wait; if (wait <= 0) Chain = ""; }
     /// <summary>Thrown against the flames at the edge: back again, once in a row.</summary>
     internal bool Bounce(Vector2 inward) { if (Now != Act.Flying || walled || Vector2.Dot(Going, inward) > -5) return false; walled = true; Going = inward * 4.5f; Up = 7; return true; }
     internal void Wins() { Begin(Act.Won, 99); High = 0; }

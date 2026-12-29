@@ -10,7 +10,7 @@ public partial class Game
     /// <summary>Opens an arena and lets two in. The old hero stays outside: he only holds the place of somebody who has to be there.</summary>
     public async Task Fights(Bill b, int seed = 0)
     {
-        bill = b; if (Match is { } old) { await Fade(1, .2f); old.Finish(); Match = null; } if (Me is null || Realm?.Name != b.Realm) { rehearsed.Add("Warrior"); if (Me is null || Land is null) await Begin(Calling.New("Warrior", "Nobody"), 0, b.Realm); else { Ready = false; await Fade(1, .2f); note.Text = Realm.All[b.Realm].Title; await Frame(); var r = Realm.All[b.Realm]; await Enter(b.Realm, r.Start[0], r.Start[1], r.Start[2], 0); } }
+        bill = b; if (Match is { } old) { await Fade(1, .2f); old.Finish(); Match = null; } if (Me is null || Realm?.Name != b.Realm) { scene.Texture = Menu.Painting(b.Realm); rehearsed.Add("Warrior"); if (Me is null || Land is null) await Begin(Calling.New("Warrior", "Nobody"), 0, b.Realm); else { Ready = false; await Fade(1, .2f); note.Text = Realm.All[b.Realm].Title; await Frame(); var r = Realm.All[b.Realm]; await Enter(b.Realm, r.Start[0], r.Start[1], r.Start[2], 0); } }
         await Fade(1, .05f);
         if (Me is null || Realm is null) throw new InvalidOperationException("The arena did not load.");
         Me.Visible = false; Me.Rig.Visible = false; Me.ProcessMode = ProcessModeEnum.Disabled; Hud.Visible = false; Staged = true; foreach (var f in Foes.ToArray()) { f.Gone = true; f.Undress(); } var realm = Realm; var mid = Local(realm.Start[0], realm.Start[1], realm.Start[2]); var off = Bill.Middles.GetValueOrDefault(b.Realm); mid += new Vector3(off.X, 0, off.Y); if (Floor(mid + Vector3.Up * 3, 12) is { } y) mid.Y = y;

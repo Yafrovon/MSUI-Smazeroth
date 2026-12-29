@@ -103,7 +103,7 @@ public static class Cast
     /// <summary>What a boss should have on it and does not: helmet, shoulders and weapons. Empty is good.</summary>
     public static string[] Lacks(Boss b)
     {
-        string id = $"models/vanilla/creature/{b.Look}"; if (creatures.FirstOrDefault(p => p.Find(id) is not null)?.Find(id) is not { } body || Creature(b.Look, [.. b.Held.Select(i => $"item-{i}")]) is not { } a) return ["the body"]; var on = PackGltf.FindNodes<Node3D>(a.Root).Where(n => n.HasMeta("gear_item")).Select(n => n.GetMeta("gear_item").AsString()).ToHashSet(); int hands = PackGltf.FindNodes<Node3D>(a.Root).Count(n => n.Name.ToString().StartsWith("held")); string[] all = [.. Pieces(body).Where(p => !on.Contains($"look-{p.Look}") && !shapeless.Contains(p.Look)).Select(p => $"{p.Slot} {p.Look}"), .. hands < b.Held.Length ? new[] { $"{b.Held.Length - hands} of {b.Held.Length} weapons" } : []]; a.Root.Free(); return all;
+        string id = $"models/vanilla/creature/{b.Look}"; if (creatures.FirstOrDefault(p => p.Find(id) is not null)?.Find(id) is not { } body || Lord(b) is not { } a) return ["the body"]; var on = PackGltf.FindNodes<Node3D>(a.Root).Where(n => n.HasMeta("gear_item")).Select(n => n.GetMeta("gear_item").AsString()).ToHashSet(); int hands = PackGltf.FindNodes<Node3D>(a.Root).Count(n => n.Name.ToString().StartsWith("held")); string[] all = [.. Pieces(body).Where(p => !on.Contains($"look-{p.Look}") && !shapeless.Contains(p.Look)).Select(p => $"{p.Slot} {p.Look}"), .. hands < b.Held.Length ? new[] { $"{b.Held.Length - hands} of {b.Held.Length} weapons" } : []]; a.Root.Free(); return all;
     }
     public static CharacterInstance? Creature(int display, IReadOnlyList<string> held, float size = 1)
     {
@@ -113,6 +113,12 @@ public static class Cast
             if (!Items.TryGetValue(held[i], out var item) || From(held[i]) is not { } chest || chest.FloorAsset(held[i]) is not { } asset) continue; bool bow = item.slot == "Ranged", shield = item.kind == 14; int socket = shield ? 0 : bow ? 2 : i == 0 ? 1 : 2; if (i > 0 && !bow && !shield && a.Root.FindChild("held2", true, false) is not null) continue;
             if (a.Root.FindChild("Attachment_" + socket, true, false) is not { } hand) continue; var n = chest.Model(asset); n.Name = "held" + socket; n.SetMeta("gear_slot", socket == 1 ? "MainHand" : "OffHand"); hand.AddChild(n); VanillaWorldMaterials.Apply(n, true);
         }
+        return a;
+    }
+    /// <summary>A boss with all it wears and holds, and without what only surrounds it in the client's model.</summary>
+    public static CharacterInstance? Lord(Boss b)
+    {
+        if (Creature(b.Look, [.. b.Held.Select(i => $"item-{i}")]) is not { } a) return null; if (b.Sheds.Length > 0) foreach (var m in PackGltf.FindNodes<MeshInstance3D>(a.Root)) if (b.Sheds.Any(s => m.Name.ToString().Contains($"_{s}_") || (m.Mesh?.ResourceName ?? "").Contains($"_{s}_"))) { m.GetParent().RemoveChild(m); m.QueueFree(); }
         return a;
     }
     /// <summary>How high a body stands as the client makes it: up to its highest bone.</summary>

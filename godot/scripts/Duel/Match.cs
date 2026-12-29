@@ -26,10 +26,10 @@ public sealed partial class Match : Node3D
     static readonly Dictionary<string, (int Look, float X, float Y, float Z, float Turn)[]> gates = new() { ["nagrand"] = [(7031, 4023.71f, 2981.78f, 10.70f, -2.64879f), (7031, 4090.06f, 2858.44f, 10.24f, .492804f), (7032, 4081.18f, 2874.97f, 12.39f, .492804f), (7032, 4031.85f, 2966.83f, 12.65f, -2.64879f)] };
     void Shut() { foreach (var g in gates.GetValueOrDefault(Bill.Realm, [])) if (Cast.Thing(g.Look) is { } n) { AddChild(n); n.Position = G.Local(g.X, g.Y, g.Z); n.Rotation = new(0, g.Turn + Mathf.Pi / 2, 0); } }
     // The floor of an arena is nowhere quite level. It is measured once a yard before the fight, and everybody stands on what lies between.
-    const int Wide = 66; readonly float[,] floor = new float[Wide * 2 + 1, Wide * 2 + 1];
+    const int Wide = 74; readonly float[,] floor = new float[Wide * 2 + 1, Wide * 2 + 1];
     void Measure()
     {
-        var known = new bool[Wide * 2 + 1, Wide * 2 + 1]; for (int x = -Wide; x <= Wide; x++) for (int z = -Wide; z <= Wide; z++) { floor[x + Wide, z + Wide] = Mid.Y; if (Bout.Stage.Room(new(x, z), out _) < -2.5f || G.Floor(new(Mid.X + x, Mid.Y + 3.2f, Mid.Z + z), 9) is not { } y || y - Mid.Y is < -3.2f or > 1.4f) continue; floor[x + Wide, z + Wide] = y; known[x + Wide, z + Wide] = true; }
+        var here = Realm.All[Bill.Realm]; var known = new bool[Wide * 2 + 1, Wide * 2 + 1]; for (int x = -Wide; x <= Wide; x++) for (int z = -Wide; z <= Wide; z++) { floor[x + Wide, z + Wide] = Mid.Y; if (Bout.Stage.Room(new(x, z), out _) < -2.5f || G.Floor(new(Mid.X + x, Mid.Y + here.Rise, Mid.Z + z), here.Rise + here.Drop) is not { } y || y - Mid.Y < (Bill.Realm == "nagrand" ? -3.2f : -here.Drop) || y - Mid.Y > (Bill.Realm == "nagrand" ? 1.4f : here.Rise - .1f)) continue; floor[x + Wide, z + Wide] = y; known[x + Wide, z + Wide] = true; }
         // Under a pillar and behind a wall the floor goes on as it was beside it.
         for (int round = 0; round < 4; round++) { var next = (bool[,])known.Clone(); for (int x = 1; x < Wide * 2; x++) for (int z = 1; z < Wide * 2; z++) { if (known[x, z]) continue; float sum = 0; int many = 0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (known[x + i, z + j]) { sum += floor[x + i, z + j]; many++; } if (many == 0) continue; floor[x, z] = sum / many; next[x, z] = true; } known = next; }
     }
@@ -41,7 +41,7 @@ public sealed partial class Match : Node3D
     }
     /// <summary>For films: both show all ten of their great moves.</summary>
     public readonly Parade? Parade;
-    public override void _Ready() { Shut(); Fill(); AddChild(A); AddChild(B); AddChild(Straw); Straw.Position = Vector3.Down * 60; A.Fresh(); B.Fresh(); A.Show(.016f, 1, false); B.Show(.016f, 1, false); Camera(.016f, true); Daylight(1); }
+    public override void _Ready() { Shut(); Fill(); Mist(); AddChild(A); AddChild(B); AddChild(Straw); Straw.Position = Vector3.Down * 60; A.Fresh(); B.Fresh(); A.Show(.016f, 1, false); B.Show(.016f, 1, false); Camera(.016f, true); Daylight(1); }
 
     // ───────────── time ─────────────
     float slow, slowTo = 1;
@@ -57,7 +57,7 @@ public sealed partial class Match : Node3D
             if (gong >= 0 && (gong -= dt) < 0) Sounds.Play("match/gong", null, -2);
             acc += Math.Min(dt, .1f); while (acc >= Bout.Step || /* A new round is told in the same picture in which the two are put back, or that one would be empty. */ Bout.Phase == Phase.Intro && Bout.Clock == 0 && Bout.Round > 1) { acc -= Bout.Step; A.Keep(); B.Keep(); for (int i = 0; i < moments.Count; i++) moments[i] = (moments[i].M, moments[i].M.Run!.Clock); if (!Main.Has("--still")) foreach (int i in new[] { 0, 1 }) { brains[i]?.Tick(Bout.Step); Hands[i]?.Tick(); } if (!Main.Has("--still")) Reign(Bout.Step); Parade?.Tick(); Bout.Tick(); }
             float k = Math.Max(0, acc / Bout.Step); bool hush = Bout.Hush > 0 && Bout.Phase == Phase.Fight; A.Show(dt, k, hush && Bout.Quiet != A.Rules); B.Show(dt, k, hush && Bout.Quiet != B.Rules);
-            foreach (var x in moments.ToArray()) { var (m, was) = x; var r = m.Run!; float clock = r.Over || !Bout.Runs.Any(q => q.Run == r) ? m.Clock + dt * r.What.After : Math.Max(m.Clock, Mathf.Lerp(was, r.Clock, k)); if (m.Show(dt, clock, m.By!.GlobalPosition)) continue; m.Leave(); if (m.By.Moment == m) m.By.Moment = null; moments.Remove(x); } foreach (var d in darts) d.Put(k); Smoulder(dt, k);
+            foreach (var x in moments.ToArray()) { var (m, was) = x; var r = m.Run!; float clock = r.Over || !Bout.Runs.Any(q => q.Run == r) ? m.Clock + dt * r.What.After : Math.Max(m.Clock, Mathf.Lerp(was, r.Clock, k)); if (m.Show(dt, clock, m.By!.GlobalPosition)) continue; m.Leave(); if (m.By.Moment == m) m.By.Moment = null; moments.Remove(x); } foreach (var d in darts) d.Put(k); Haze(dt); Smoulder(dt, k);
             dim = Mathf.MoveToward(dim, hush ? .30f : moments.Any(x => !x.M.Loose && !x.M.Broken) ? .72f : 1, real * (hush ? 9 : 2.4f)); Daylight(dim);
         }
         Camera(real, false); Hud.Tick(dt, real); /* Behind the title the two stand to the right of the words. */ G.Eye.HOffset = G.Showing ? -G.Eye.GlobalPosition.DistanceTo((A.Chest + B.Chest) / 2) * .34f : 0;
@@ -66,7 +66,7 @@ public sealed partial class Match : Node3D
     /// <summary>Late light over the arena, so that spells can be seen. It goes down for a moment when somebody begins a great move.</summary>
     void Daylight(float k)
     {
-        if (Math.Abs(k - dimmed) < .004f) return; dimmed = k; void Set(string n, Vector3 v) => RenderingServer.GlobalShaderParameterSet(n, v * k); if (lights.TryGetValue(Bill.Realm, out var l)) { Set("wow_ambient", l.Fill); Set("wow_diffuse", l.Sun); Set("wow_fog", l.Haze); RenderingServer.GlobalShaderParameterSet("wow_fog_start", l.Near); RenderingServer.GlobalShaderParameterSet("wow_fog_end", l.Far); RenderingServer.GlobalShaderParameterSet("wow_room_soft", 1f); } else { Set("wow_ambient", new(.43f, .39f, .47f)); Set("wow_diffuse", new(1.02f, .74f, .50f)); Set("wow_fog", new(.42f, .30f, .27f)); } RenderingServer.GlobalShaderParameterSet("wow_sun", new Vector3(-.62f, .42f, .66f).Normalized()); G.Heaven.EnergyMultiplier = .25f + .75f * k;
+        if (Math.Abs(k - dimmed) < .004f) return; dimmed = k; void Set(string n, Vector3 v) => RenderingServer.GlobalShaderParameterSet(n, v * k); if (Bill.Realm != "nagrand" && Light(Bill.Realm) is var l) { Set("wow_ambient", l.Fill); Set("wow_diffuse", l.Sun); Set("wow_fog", l.Haze); RenderingServer.GlobalShaderParameterSet("wow_fog_start", l.Near); RenderingServer.GlobalShaderParameterSet("wow_fog_end", l.Far); RenderingServer.GlobalShaderParameterSet("wow_room_soft", 1f); } else { Set("wow_ambient", new(.43f, .39f, .47f)); Set("wow_diffuse", new(1.02f, .74f, .50f)); Set("wow_fog", new(.42f, .30f, .27f)); } RenderingServer.GlobalShaderParameterSet("wow_sun", new Vector3(-.62f, .42f, .66f).Normalized()); G.Heaven.EnergyMultiplier = .25f + .75f * k;
     }
 
     // ───────────── what the rules tell ─────────────
@@ -75,11 +75,11 @@ public sealed partial class Match : Node3D
         var f = F(e.Who); if (Main.Trying && e.What is What.Great or What.Out or What.Wins or What.Round or What.Broken or What.Cracks or What.Seizes or What.Wall) Log.Add($"{Bout.Total:0.0} {f.Class} {e.What} {e.Text}");
         switch (e.What)
         {
-            case What.Lays: Lays(e); break; case What.Burns: Burns(e.Id); break; case What.Rages: B.Rages((int)e.Amount); if (Boss!.Cries.Length >= e.Amount) Hud.Speaks(Boss.Name, Boss.Cries[(int)e.Amount - 1]); Hud.Said(e.Amount > 1 ? "Final stage" : "Stage two", .1f, 1.2f); Crowd(-6); break;
+            case What.Lays: Lays(e); break; case What.Burns: Burns(e.Id); break; case What.Rages: B.Rages((int)e.Amount); Utter("rage" + (int)e.Amount, Boss!.Cries.ElementAtOrDefault((int)e.Amount - 1), true); Hud.Said(e.Amount > 1 ? "Final stage" : "Stage two", .1f, 1.2f); Crowd(-6); break;
             case What.Begins: f.Begins(e.Blow!); break; case What.Spell: f.Goes(e.Blow!); break; case What.Slams: f.Slams(e.Blow!); break; case What.Jumps: f.Jumps(); break; case What.Lands: f.Lands(); break; case What.Rolls: f.Rolls(); break;
             case What.Hits: { bool great = e.Blow is null && e.Text != ""; f.Struck(e.Blow, e.Amount, e.Text, e.Heavy, great); Shake(great ? .35f : e.Heavy ? .26f : .11f); Hud.Hit(f, e.Text == "armour"); if (great && e.Amount > 14 || f.Rules.Combo is 12 or 20) Crowd(-6); if (great && e.Amount > 7) Slow(e.Amount > 20 ? .75f : .45f, e.Amount > 20 ? .16f : .24f); else if (e.Blow is { End: true, Damage: > 9 } && GD.Randf() < .5f) Slow(.30f, .30f); break; }
             case What.Blocks: f.Wards(e.Blow, e.Heavy); Shake(e.Heavy ? .2f : .08f); break; case What.Parries: f.Turns(); Hud.Word(f, "Parry"); Slow(.20f, .08f); Shake(.25f); break; case What.Cracks: if (f.Boss is not null) { Hud.Said("Broken", 0, .9f); f.Growls("wound", 4); Fx.Ring(f.GlobalPosition, f.Tall * 1.6f, new(1, .85f, .4f), .5f); } else Hud.Word(f, "Guard broken"); Fx.Ring(f.Chest, 2.4f, new(1, .85f, .4f), .4f); Fx.Sparks(f.Chest, 40); Sounds.Play("parry/heavy", f.GlobalPosition, 5); Slow(.30f, .15f); Shake(.4f); break;
-            case What.Dodges: if (e.Blow is null or { End: true }) Hud.Word(f, "Dodged"); break; case What.Falls: f.Falls(e.Amount); break; case What.Wall: { Bout.Stage.Room(f.Rules.Pos, out var free); Fx.Dashed(f.GlobalPosition, new(free.X, 0, free.Y)); Sounds.Play("spell/Thunder Clap/cast", f.GlobalPosition, -1); Sounds.Play("crit/0/flesh", f.GlobalPosition, 2); Shake(.45f); Slow(.24f, .3f); break; }
+            case What.Dodges: if (e.Blow is null or { End: true }) Hud.Word(f, "Dodged"); break; case What.Falls: f.Falls(e.Amount); break; case What.Wall: { touched = 1; Bout.Stage.Room(f.Rules.Pos, out var free); Fx.Dashed(f.GlobalPosition, new(free.X, 0, free.Y)); Sounds.Play("spell/Thunder Clap/cast", f.GlobalPosition, -1); Sounds.Play("crit/0/flesh", f.GlobalPosition, 2); Shake(.45f); Slow(.24f, .3f); break; }
             case What.Grabs: f.Grabs(); break; case What.Seizes: f.Seizes(); break; case What.Throws: f.Throws(); break; case What.Breaks: Hud.Word(f, "Escaped"); Sounds.Play("parry/heavy", f.GlobalPosition); break; case What.Tech: Hud.Word(f, "Recovered"); break;
             case What.Great: Begin(f, e.Who.Run!); break; case What.Broken: foreach (var (m, _) in moments) if (m.By == f && !m.Loose) { m.Break(); Fx.Fizzle(f.Chest, Tone(f)); } break;
             case What.Shot: if (Bout.Shots.FirstOrDefault(s => s.Id == e.Id) is { } shot) { var d = new Dart(this, f, shot); darts.Add(d); G.World.AddChild(d); if (e.Blow!.End) Sounds.Play($"spell/{e.Blow.Spell}/cast", f.GlobalPosition); else Sounds.Play("spell/Arcane Explosion/cast", f.GlobalPosition, -13); } break;
@@ -88,7 +88,7 @@ public sealed partial class Match : Node3D
             case What.Round when Boss is not null: Clear(); A.Fresh(); B.Fresh(); greet = 2; gong = 2.1f; anew = 3; Camera(.016f, true); break;
             case What.Round: Clear(); A.Fresh(); B.Fresh(); Bout.IntroTime = Bout.Round == 1 && Bill.Realm != "" ? 3.4f : 1.5f; Hud.Said($"Round {Bout.Round}", Bout.Round == 1 ? 2.1f : .25f, 1.1f); gong = Bout.Round == 1 ? 2.1f : .25f; if (Bout.Round == 1) { greet = 0; } anew = 3; Camera(.016f, true); break;
             case What.Fight: Hud.Said("Fight!", 0, .8f); Sounds.Play("match/fight", null, -4); Crowd(-9); break;
-            case What.Out when f.Boss is not null: Hud.Said("Slain", .3f, 2.6f); Slow(1.6f, .16f); Shake(.9f); fallen = f; f.Growls("death", 5); Sounds.Play("spell/Execute/cast", f.GlobalPosition, 3); Crowd(0); break; case What.Out: if (Boss is not null) B.Growls("slay", 4); Hud.Said(e.Who.Foe.Health >= 100 ? "Perfect" : "K.O.", .12f, 1.8f); Slow(1.25f, .18f); Shake(.5f); fallen = f; Sounds.Play("spell/Execute/cast", f.GlobalPosition, 3); Crowd(-2); break; case What.Time: Hud.Said("Time", 0, 1.6f); Sounds.Play("match/gong", null, -4); break; case What.Wins: if (f.Boss is null) f.Cheers(); if (Boss is null) Hud.Said($"{f.Class} wins", .1f, 2.2f); else if (f.Boss is not null) Hud.Said("Defeated", .1f, 2.4f); victor = f; if (e.Text == "all") { Sounds.Play("match/victory", null, -5); Crowd(0); } break;
+            case What.Out when f.Boss is not null: Hud.Said("Slain", .3f, 2.6f); Slow(1.6f, .16f); Shake(.9f); fallen = f; Utter("death", null, true); f.Growls("death", 5); Sounds.Play("spell/Execute/cast", f.GlobalPosition, 3); Crowd(0); break; case What.Out: if (Boss is not null && !Utter("slay", null, true)) B.Growls("slay", 4); Hud.Said(e.Who.Foe.Health >= 100 ? "Perfect" : "K.O.", .12f, 1.8f); Slow(1.25f, .18f); Shake(.5f); fallen = f; Sounds.Play("spell/Execute/cast", f.GlobalPosition, 3); Crowd(-2); break; case What.Time: Hud.Said("Time", 0, 1.6f); Sounds.Play("match/gong", null, -4); break; case What.Wins: if (f.Boss is null) f.Cheers(); if (Boss is null) Hud.Said($"{f.Class} wins", .1f, 2.2f); else if (f.Boss is not null) Hud.Said("Defeated", .1f, 2.4f); victor = f; if (e.Text == "all") { Sounds.Play("match/victory", null, -5); Crowd(0); } break;
         }
     }
     /// <summary>The people on the stands, never twice in a short time.</summary>
@@ -115,6 +115,12 @@ public sealed partial class Match : Node3D
     /// <summary>How far away the camera can stand on one side, with nothing between it and either of the two.</summary>
     float Clear(float angle, float want, N2 a, N2 b, float beside = 1.5f)
     {
+        if (Boss is not null)
+        {
+            // From high up one sees over a wall, but a roof can be in the way where the floor is free. So here it looks for itself: at both, to the left and right of them, and at the floor in front.
+            var m = (a + b) / 2; var to = new N2(MathF.Sin(angle), MathF.Cos(angle)); float low = Ground(m), dip = Mathf.DegToRad(23); Vector3 At(N2 p, float up) => new(Mid.X + p.X, low + up, Mid.Z + p.Y); var eye = At(m + to * want * MathF.Cos(dip), want * MathF.Sin(dip) + 1.6f); float part = 1; var beside_ = new N2(to.Y, -to.X) * 5;
+            foreach (var (p, up) in new[] { (a, 1.4f), (b, Boss.Tall * .4f), (m + beside_, 1.2f), (m - beside_, 1.2f), (m + to * Math.Min(7, want * .35f), .8f) }) { if (Bout.Stage.Room(p, out _) < .4f && p != a && p != b) continue; var from = At(p, up); if (G.Ray(from, eye) is { } hit) part = Math.Min(part, hit.At.DistanceTo(from) / Math.Max(.1f, eye.DistanceTo(from))); } return Math.Max(3, want * part);
+        }
         var mid = (a + b) / 2; var way = new N2(MathF.Sin(angle), MathF.Cos(angle)); var stage = Bout.Stage; for (float d = want; d > 3; d -= want > 12 ? .8f : .4f) { var c = mid + way * d; if (stage.Room(c, out _) > .7f && stage.Sees(a, c, beside) && stage.Sees(b, c, beside)) return d; } return 3;
     }
     /// <summary>How far back the camera stands in an ordinary exchange: both with floor around them, and never so near that it has to go in and out with every step.</summary>

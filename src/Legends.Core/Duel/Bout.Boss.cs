@@ -15,7 +15,7 @@ public sealed class Blaze
     /// <summary>Whether a place is or will be struck within so many seconds.</summary>
     public bool Bad(Vector2 p, float soon)
     {
-        if (Harmless && Patch.Lasts <= 0 && Since > 0 || Passed) return false; if (Since + soon < 0) return false; var q = Here(p); bool runs = Patch.Figure == Figure.Wave;
+        if (Harmless && Patch.Lasts <= 0 && Since > 0 || Passed || Patch.Pull != 0) return false; if (Since + soon < 0) return false; var q = Here(p); bool runs = Patch.Figure == Figure.Wave;
         for (float s = 0; s <= soon; s += .1f) { float t = Since + s; if (t < 0 && runs || t > Patch.Life + .02f) continue; if (Patch.Depth(q, MathF.Max(0, t)) < .55f) return true; } return false;
     }
 }
@@ -45,9 +45,9 @@ public sealed partial class Bout
     {
         foreach (var f in Floors.ToArray())
         {
-            f.Clock += dt; if (f.Clock < 0) continue; var p = f.Patch; var v = f.By.Foe; if (!f.Laid) { f.Laid = true; if (p.OnHero && p.After > 0) f.At = Stage.Keep(v.Pos + v.Moving * .15f); else if (!p.OnHero) f.At = f.By.Pos; Tell(What.Lays, f.By, f.What, at: f.At, id: f.Id); } if (p.Follows) f.At = f.By.Pos; float t = f.Since; if (t < 0) continue;
+            f.Clock += dt; if (f.Clock < 0) continue; var p = f.Patch; var v = f.By.Foe; if (p.Pull != 0 && f.Since < .1f && v.Now is Act.Free or Act.Attack or Act.Guarded) { var to = f.By.Pos - v.Pos; float far = to.Length(); if (far > f.By.Girth + 1.4f && far < p.Hole) v.Pos = Stage.Go(v.Pos, v.Pos + to / far * p.Pull * MathF.Min(1, f.Clock * 2) * dt); } if (!f.Laid) { f.Laid = true; if (p.OnHero && p.After > 0) f.At = Stage.Keep(v.Pos + v.Moving * .15f); else if (!p.OnHero) f.At = f.By.Pos; Tell(What.Lays, f.By, f.What, at: f.At, id: f.Id); } if (p.Follows) f.At = f.By.Pos; float t = f.Since; if (t < 0) continue;
             bool first = !f.Struck, runs = p.Figure == Figure.Wave; if (first) { f.Struck = true; Tell(What.Burns, f.By, f.What, at: f.At, id: f.Id); } f.Sore -= dt;
-            if (!f.Harmless && !f.Passed && f.Sore <= 0 && (first || t <= p.Life) && v.High < (p.High ? 3 : .45f) && p.Covers(f.Here(v.Pos), t))
+            if (!f.Harmless && p.Pull == 0 && !f.Passed && f.Sore <= 0 && (first || t <= p.Life) && v.High < (p.High ? 3 : .45f) && p.Covers(f.Here(v.Pos), t))
             {
                 bool full = first || runs; var way = v.Pos - f.At; f.Sore = .5f; if (runs) f.Passed = true; var a = f.What; float hard = full ? 1 : .28f;
                 Meet(f.By, v, new Harm(a.Damage * f.By.Kit.Might * hard, full ? a.Stun : .12f, full ? a.Push : 0, full ? a.Up : 0, full ? a.Away : 0, 0, 0, 99, full, a.Spell, Floor: true), a, way);

@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using Legends.Duel;
 
-// Plays fights without any picture. `duels [fights per pair] [skill]` prints who wins, how long a round takes and what hits. `duels supers` prints how long every big moment takes. `duels moves Warrior` prints what a class uses.
-string[] classes = Kit.Classes; if (args is ["boss", ..]) { Bosses_(args.Length > 1 ? args[1] : "all", args.Length > 2 ? int.Parse(args[2]) : 60, args.Length > 3 ? float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 1); return; } if (args is ["supers", ..]) { Supers_(); return; } if (args is ["trace", var tn]) { Trace(int.Parse(tn)); return; } if (args is ["find", ..]) { Find(args[1], args[2], args[3], args[4], args.Length > 5 ? int.Parse(args[5]) : 400); return; } if (args is ["parade", ..]) { Parade_(args[1], args[2], args.Length > 3 ? int.Parse(args[3]) : 400, args.Length > 4 ? float.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture) : 50); return; } if (args is ["skills"]) { Skills_(); return; } if (args is ["tune", ..]) { Tune_(args.Length > 1 ? int.Parse(args[1]) : 40); return; } int many = args.Length > 0 && int.TryParse(args[0], out int n) ? n : 60; float skill = args.Length > 1 ? float.Parse(args[1]) : 1.4f; string? look = args is [.., "moves", var who] ? who : null;
+// Plays fights without any picture. `duels [fights per pair] [skill]` prints who wins, how long a round takes and what hits. `duels supers` prints how long every big moment takes. `duels moves Warrior` prints what a class uses. `duels fit 1,2 [fights per class]` measures how hard the bosses of an act should strike.
+string[] classes = Kit.Classes; if (args is ["fit", var acts, ..]) { foreach (string act in acts.Split(',')) Fit_(int.Parse(act), args.Length > 2 ? int.Parse(args[2]) : 8, 1); return; } if (args is ["boss", ..]) { Bosses_(args.Length > 1 ? args[1] : "all", args.Length > 2 ? int.Parse(args[2]) : 60, args.Length > 3 ? float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 1); return; } if (args is ["supers", ..]) { Supers_(); return; } if (args is ["trace", var tn]) { Trace(int.Parse(tn)); return; } if (args is ["find", ..]) { Find(args[1], args[2], args[3], args[4], args.Length > 5 ? int.Parse(args[5]) : 400); return; } if (args is ["parade", ..]) { Parade_(args[1], args[2], args.Length > 3 ? int.Parse(args[3]) : 400, args.Length > 4 ? float.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture) : 50); return; } if (args is ["skills"]) { Skills_(); return; } if (args is ["tune", ..]) { Tune_(args.Length > 1 ? int.Parse(args[1]) : 40); return; } int many = args.Length > 0 && int.TryParse(args[0], out int n) ? n : 60; float skill = args.Length > 1 ? float.Parse(args[1]) : 1.4f; string? look = args is [.., "moves", var who] ? who : null;
 var wins = new ConcurrentDictionary<(string, string), int>(); var broken = new ConcurrentDictionary<(string, string), int>(); var pressed = new ConcurrentDictionary<(string, string, string), (int, float)>(); var rounds = new ConcurrentBag<float>(); var used = new ConcurrentDictionary<(string, string), (int Tried, int Met, float Damage)>(); int times = 0, stuck = 0; float idle = 0, all = 0, away = 0; int tried = 0, met = 0, warded = 0, dodged = 0; var best = new ConcurrentBag<(int N, float D)>(); var gate = new object();
 var pairs = from a in classes from b in classes where string.CompareOrdinal(a, b) <= 0 from i in Enumerable.Range(0, many) select (a, b, i); Parallel.ForEach(pairs, p =>
 {
@@ -64,6 +64,27 @@ static void Skills_()
 }
 
 // Every class against a boss, moved by the same test player as in the duels: how often it wins, how long it takes, and what the boss strikes with. `duels boss herod 60 1`.
+// How hard each boss of an act has to strike so that a hero in the armour of that act wins as often as they should: often at first, less often later, least against whoever closes the act.
+static void Fit_(int act, int many, float skill)
+{
+    float[] wanted = [.92f, .89f, .86f, .83f, .80f, .77f, .73f]; var all = Bosses.In(act).ToArray(); foreach (var it in all)
+    {
+        float want = wanted[act - 1] - (it == all[^1] ? .07f : 0); var boss = it; for (int turn = 0; ; turn++)
+        {
+            float by = 1, step = 1.4f, won = 0, time = 0, least = 1; for (int round = 0; round < 8; round++)
+            {
+                var strong = boss with { Might = boss.Might * by }; int wins = 0; float sum = 0; var each = new int[Kit.Classes.Length]; object gate = new(); Parallel.For(0, many * Kit.Classes.Length, i => { int c = i % Kit.Classes.Length; var (w, t) = One_(strong, Kit.Classes[c], skill, i / Kit.Classes.Length + 100 * round); lock (gate) { if (w) { wins++; each[c]++; } sum += t; } });
+                won = wins / (float)(many * Kit.Classes.Length); time = sum / (many * Kit.Classes.Length); least = each.Min() / (float)many; if (MathF.Abs(won - want) < .03f) break; if (round < 7) by *= won > want ? step : 1 / step; step = MathF.Pow(step, .75f);
+            }
+            float might = boss.Might * by; /* Nobody should fall to two blows, and nobody should be stroked to death: then it rests less or more, and has a little more to lose. */ if (turn < 3 && might > 1.45f) { boss = boss with { Might = 1.2f, Haste = MathF.Min(1.9f, boss.Haste * 1.28f), Bars = boss.Bars * 1.08f }; continue; } if (turn < 3 && might < .72f) { boss = boss with { Might = .85f, Haste = boss.Haste * .78f }; continue; }
+            Console.WriteLine(FormattableString.Invariant($"{it.Key,-12} wants {want * 100:0}%  has {won * 100:0}% (worst class {least * 100:0}%)  {time:0} s  = {might:0.00} {boss.Haste:0.00} {boss.Bars:0.0}")); break;
+        }
+    }
+}
+static (bool Won, float Time) One_(Boss boss, string cls, float skill, int seed)
+{
+    var a = new Duelist(0, Kit.Of(cls)); a.Force = 1 + .10f * (boss.Act - 1); a.Takes = 1 / (1 + .055f * (boss.Act - 1)); var b = new Duelist(1, boss); var bout = new Bout(a, b, Stage.Of(boss.Realm)) { Goal = 1, Endless = true, IntroTime = .1f, FallenTime = .1f }; var me = new Brain(a, skill, seed * 7 + 1); var it = new Overlord(b, 1, seed * 13 + 5); int n = 0; while (bout.Phase != Phase.Over && n++ < 60 * 300) { me.Tick(Bout.Step); it.Tick(Bout.Step); bout.Tick(); } return (bout.Winner == a, n / 60f);
+}
 static void Bosses_(string key, int many, float skill)
 {
     foreach (var boss in Bosses.All.Where(b => b.Ready && (key == "all" || b.Key == key)))

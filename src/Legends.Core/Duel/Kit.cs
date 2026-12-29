@@ -2,7 +2,7 @@ using Legends.Core;
 namespace Legends.Duel;
 
 /// <summary>How an attack reaches the other one. Swing: with the weapon. Round: all around. Shot: flies. Fall: comes down where the other one stood. Cone: along the ground before the hero. Rush: carries the hero there. Slip: at once somewhere else. Floor: the ground itself, only for bosses.</summary>
-public enum Way { Swing, Round, Shot, Fall, Cone, Rush, Slip, Floor }
+public enum Way { Swing, Round, Shot, Fall, Cone, Rush, Slip, Floor, /* a boss comes down where the hero stands */ Leap }
 
 /// <summary>
 /// One attack. `Lead` is the time until it arrives and `Rest` what comes after it. `Damage` counts in hundredths of a full bar.
@@ -15,13 +15,15 @@ public sealed record Attack(string Name, Way Way, float Lead, float Rest, float 
     /// <summary>What it takes out of a guard, and how much of the damage comes through one.</summary>
     public float Crush = 9, Chip; /// <summary>One of WoW's spells: its picture, its colour and its sound.</summary>
     public string? Spell; /// <summary>For bosses: what the ground does, what it is made of, and whether the body goes on walking meanwhile.</summary>
-    public Patch[]? Ground; public School School; public bool Walks; public bool End => Spell is not null; public float Long => Lead + Rest;
+    public Patch[]? Ground; public School School; public bool Walks; /// <summary>For bosses: it does not jump there but is gone and there again. How high it flies meanwhile, out of reach of everybody, and how far it flies ahead. How sharply its shots turn after the hero, in degrees a second.</summary>
+    public bool Blinks; public float Aloft, Glide, Homes; /// <summary>One of the client's creatures that breaks out of the ground where the floor strikes, and how tall it stands there.</summary>
+    public int Rises; public float RisesTall = 4; public bool End => Spell is not null; public float Long => Lead + Rest;
 }
 
 /// <summary>Everything a class can do. The strings are those of the game this came from: light and heavy in a row, and one of WoW's spells at the end.</summary>
 public sealed class Kit
 {
-    public readonly string Class; public readonly Dictionary<string, Attack> Strings = []; public float Pace = 1, Tough = 1, Might = 1, Quick = 1; /// <summary>How much harder it strikes something very large. Whoever fights from afar has fewer openings there than close up.</summary>
+    public readonly string Class; public readonly Dictionary<string, Attack> Strings = []; public float Pace = 1, Tough = 1, Might = 1, Quick = 1; /// <summary>How much harder it strikes something very large. Whoever fights from afar has fewer openings there than close up, and daggers alone would take too long: a Rogue who stands that near has little health for it.</summary>
     public float Siege = 1; public bool Caster, Shield, Bow; public string[] Grab = ["AttackUnarmed", "Attack1H"];
     Kit(string cls) => Class = cls;
     static readonly Dictionary<string, Kit> all = []; public static readonly string[] Classes = ["Warrior", "Paladin", "Hunter", "Rogue", "Priest", "Shaman", "Mage", "Warlock", "Druid"];
@@ -91,7 +93,7 @@ public sealed class Kit
                 k.End("M", "Fade", Way.Slip, .03f, .14f, 0, 10, 0, Cast, a => a with { Heavy = false }); break;
             // The quickest of all, and the thinnest skin. Two daggers and no manners.
             case "Rogue":
-                k.Pace = 1.10f; k.Tough = .938f; k.Might = .957f; k.Weapon(Combos.Daggers, 2.5f, 5.6f);
+                k.Siege = 1.32f; k.Pace = 1.10f; k.Tough = .938f; k.Might = .957f; k.Weapon(Combos.Daggers, 2.5f, 5.6f);
                 k.End("LLL", "Sinister Strike", Way.Swing, .13f, .26f, 3.1f, 3.5f, 95, Twice, a => a with { Count = 2, Gap = .09f, Push = 8, Stun = .50f, Lunge = 1.4f });
                 k.End("LH", "Gouge", Way.Swing, .11f, .23f, 4.6f, 3.5f, 95, Kick, a => a with { Up = 10.5f, Away = 1.4f, Lunge = 1.2f });
                 k.End("LLH", "Blade Flurry", Way.Round, .16f, .32f, 3.4f, 4.6f, 360, Whirl, a => a with { Count = 2, Gap = .14f, Up = 5.5f, Away = 4, High = 2 });
@@ -102,7 +104,7 @@ public sealed class Kit
                 k.End("M", "Shadowstep", Way.Slip, .03f, .12f, 0, 13, 0, Cast, a => a with { Heavy = false }); break;
             // Arrows for whoever is far away, a kick and a trap for whoever is not.
             case "Hunter":
-                k.Caster = true; k.Bow = true; k.Siege = 1.4f; k.Pace = 1.06f; k.Tough = .944f; k.Might = .944f; k.Weapon(Combos.Bow, 2.5f, 5.8f); foreach (string path in new[] { "L", "LL", "LLL", "aL", "aLL", "aLLL" }) k.Strings[path] = k.Strings[path] with { Speed = 36, Wide = .34f };
+                k.Caster = true; k.Bow = true; k.Siege = 1.3f; k.Pace = 1.06f; k.Tough = .944f; k.Might = .944f; k.Weapon(Combos.Bow, 2.5f, 5.8f); foreach (string path in new[] { "L", "LL", "LLL", "aL", "aLL", "aLLL" }) k.Strings[path] = k.Strings[path] with { Speed = 36, Wide = .34f };
                 k.End("LLL", "Arcane Shot", Way.Shot, .15f, .28f, 5.4f, 30, 0, Shoot, a => a with { Speed = 38, Wide = .45f, Push = 7, Stun = .48f });
                 k.End("LH", "Raptor Strike", Way.Swing, .13f, .26f, 5, 4.2f, 110, Fist, a => a with { Up = 10.5f, Away = 1.6f, Lunge = 1.2f });
                 k.End("LLH", "Explosive Trap", Way.Round, .30f, .36f, 7, 5.8f, 360, Stomp, a => a with { Up = 7, Away = 9, High = 2.4f, Raised = true });

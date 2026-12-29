@@ -1,6 +1,6 @@
 # MSUI: Smazeroth
 
-A fighting game in an arena of The Burning Crusade, made of the spells and the fifty big moments of Legends of Azeroth. The feel to go for is X-Men: Next Dimension, not its look. Started 27 December 2026. **Settled** is what Yafrovon decided. **Working values** are Claude's choices, there to be changed. **Open** waits for Yafrovon.
+A fighting game in the arenas and raids of The Burning Crusade, made of the spells and the big moments of Legends of Azeroth. The feel to go for is X-Men: Next Dimension, not its look. Started 27 December 2026. **Settled** is what Yafrovon decided. **Working values** are Claude's choices, there to be changed. **Open** waits for Yafrovon.
 
 ## Settled
 
@@ -10,18 +10,27 @@ A fighting game in an arena of The Burning Crusade, made of the spells and the f
 - **Great moves are earned.** The meter fills a third slower than at first; between the two of them a great move comes about every thirteen seconds.
 - **Nothing in this game is flat.** The Priest's painted tendrils, ribbon hands and thin puppet strings were weak, and so was the Shaman's wave. What grabs, holds or grows is a body with thickness, light on it and a place where it comes from (`godot/scripts/Fx.Dark.cs`, `godot/scripts/Fx.Sea.cs`).
 - **The whole body moves.** A caster who only waves their hands is weak. They step, leap, spin and swing the staff; the rules own these ways (`Goes` in `Supers.cs`), the postures only draw them.
+- **All nine classes,** each with ten great moves. Beasts, demons and animal forms appear inside a move, never as a third fighter.
+- **A campaign of 40 to 60 bosses** with at least one from every raid and some from the dungeons. Whoever cannot move is fought as in Diablo 3: one moves around what they do. The others are two to three times as large as the hero and larger, and the camera goes back.
+- **Armour is won, tier by tier from 0 to 6,** by each class for itself. One begins in plain things. A boss gives some pieces, the last boss of an act the rest. Its strength counts in the campaign only; in a duel it is a look.
+- **Every boss wears all it has in the client:** helmet, shoulders, cape and weapons. `--try=bosses` checks each of them.
+- **A boss is one long fight in three parts.**
 - What was settled for the game before still counts here: strings of light and heavy that end in WoW's spells, a dodge that cancels a blow and its damage, a glow only on the last blow, a colour and a picture for every spell, voices on heavy blows, no roof or wall cut away for the camera.
 
 ## Working values
 
-- **Nagrand Arena,** all of its floor, about a hundred yards across, measured from the client's own arena (`src/Legends.Core/Duel/Stage.cs`). The two gates are shut, since behind them is only a ramp. Whoever is thrown against a wall or a pillar takes damage and comes back to the attacker. Pillars stop shots and waves. Blade's Edge and the Ruins of Lordaeron are baked and could follow.
-- **Best of three rounds of sixty seconds.** All five classes can be chosen, for one or two players, or to watch two computers.
+- **Nagrand Arena,** all of its floor, about a hundred yards across, measured from the client's own arena (`src/Legends.Core/Duel/Stage.cs`). The two gates are shut, since behind them is only a ramp. Whoever is thrown against a wall or a pillar takes damage and comes back to the attacker. Pillars stop shots and waves.
+- **Every other room** is measured by the game itself, twice a yard, and outlined by `tools/outline.py`: 58 of them, up to their own walls. Where a room goes on through a wide gate or into open country, the edge is a wall of mist that one sees when somebody comes near. Twelve can be chosen for a duel.
+- **56 bosses in seven acts** (`Bosses.cs`, `Bosses.Fights.cs`). Each has nine to twelve moves built around what it is known for: Thaddius shifts polarity and burns one half of the room, Sapphiron flies up and leaves only a few dry places, C'Thun's eye looks around and one walks with it. All of it can be seen coming: the floor warns a good second, and what is drawn is what hurts. Low waves are jumped over, high ones have a gap, some floors pull, some shots turn after the hero until a dodge shakes them off. Of a volley the first shot strikes in full, the rest only grazes.
+- **How hard they are is measured** (`Bosses.Measured.cs`): a test player of normal skill in the armour of the act beats the bosses of act 1 in 91 of 100 fights, those of act 7 in 74, the last of all in 66. A fight takes 45 to 90 seconds.
+- **They speak** with their own voices from the client, 239 lines, with the words written under their name; the same line again only every third time.
+- **Best of three rounds of sixty seconds.** All nine classes can be chosen, for one or two players, or to watch two computers.
 - **The camera** stands at the side as in a classic fighting game, turns slowly with the two, and never cuts. Beside a wall or a pillar it looks for the nearest side from which both can be seen, and opens as far as it takes. In an ordinary exchange there is floor around both of them, so that it is easy to follow. For the 29 great moves that are larger than such a picture (`Vistas` in `Match.cs`) it goes back in one sweep until all of the titan, the wave or the dragon can be seen; the others stay near. Up and down walk around the opponent, so the floor is a real floor.
 - **Guard** holds from the front and wears down. At the last moment it is a parry. A throw goes through it. Two **dodges**, which come back with time.
 - **The meter** has three sections and fills with blows dealt, taken and guarded. Each fighter takes three great moves along, one for each price.
 - **A great move** follows the opponent until it is settled and then goes where it goes. Out of a string that met it is ready in a third of a second and holds the opponent until it arrives, also in the air. In the open it shows itself, and a blow or a dodge breaks it off; the dodge gives two thirds of the meter back.
 - **The computer** sees what can be seen, a little late, and nothing else. Now and then it saves up for a bigger move. Normal beats easy in about 73 of 100 fights, hard beats normal in 78.
-- **Balance:** between two equal computer players every class wins 47 to 53 of 100 fights, a round takes about 26 seconds. With weaker play it tips: at the normal strength the Paladin wins 66, the Priest 36 and the Mage 38 of 100.
+- **Balance:** between two equal strong computer players every class wins 45 to 57 of 100 fights, a round takes about 26 seconds. With weaker play it tips more.
 - **Music, gong and crowd** are the client's own for its arenas.
 
 ## Open
@@ -29,7 +38,7 @@ A fighting game in an arena of The Burning Crusade, made of the spells and the f
 - How it feels in the hand, and how it sounds.
 - How close it should come to a classic fighting game: commands on the stick, juggles, counters.
 - Whether the two moments that do not fit, The snap and The choir, become a scene after the last round.
-- More fighters, more arenas.
+- How hard the campaign should be for a person instead of a test player.
 - The Mage's new movements, once they are ready in the repository it came from.
 
 # The game it came from

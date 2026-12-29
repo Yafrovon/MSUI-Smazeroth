@@ -10,7 +10,10 @@ public sealed record Feat(Attack What, float Near, float Far, float Wait) { publ
 /// </summary>
 public sealed record Boss(string Key, string Name, string Place, int Act, int Look)
 {
-    public float Tall = 4.6f, Girth = 1.3f, Bars = 5, Might = 1, Pace = .66f, Keep = .8f; public bool Fixed; public string Realm = "nagrand", Title = ""; /// <summary>The weapons it has in WoW, right hand first.</summary>
+    public float Tall = 4.6f, Girth = 1.3f, Bars = 5, Might = 1, Pace = .66f, Keep = .8f, /* how little it rests between two moves */ Haste = 1; /// <summary>A second body of the client out of which it rises.</summary>
+    public int Under; /// <summary>How much larger it is drawn than its height says, and which parts of the client's model are left out: a pillar of light around it, a pool below it.</summary>
+    public float Grown = 1; public string[] Sheds = []; public bool Fixed; string? room; /// <summary>Where it lives. Most rooms are named after whoever does.</summary>
+    public string Realm { get => room ?? Key; init => room = value; } public string Title = ""; /// <summary>The weapons it has in WoW, right hand first.</summary>
     public int[] Held => Bosses.Arms.GetValueOrDefault(Key, []); public string[] Cries = []; public Feat[] Feats = [];
     /// <summary>Whether somebody has already made its fight.</summary>
     public bool Ready => Feats.Length > 0;
@@ -36,7 +39,9 @@ public static partial class Bosses
     static Attack Floor(string name, School school, float lead, float rest, float damage, string[] clip, params Patch[] ground) => new(name, Way.Floor, lead, rest, damage, 40, 360, clip) { School = school, Ground = ground, Heavy = true, Stun = .5f, Up = 6, Away = 5, Spell = null };
     static Patch[] Wider(Patch[] p, float reach) => [.. p.Select(x => x with { Reach = reach })]; static Patch[] Waves(int many, float reach) => [.. Grounds.Shock(many, reach).Select(x => x with { Warn = .8f })];
 
-    public static readonly Boss[] All =
+    static Boss[]? all; /// <summary>Put together when somebody first asks, because the words the fights are written in have to be there before.</summary>
+    public static Boss[] All => all ??= [.. Everybody().Select(b => Fights.TryGetValue(b.Key, out var f) ? f(b) : b).Select(b => Measured.TryGetValue(b.Key, out var m) ? b with { Might = m.Might, Haste = m.Haste, Bars = m.Bars } : b)];
+    static Boss[] Everybody() =>
     [
         // ───── 1: tier 0 ─────
         new("vancleef", "Edwin VanCleef", "The Deadmines", 1, 2029), new("arugal", "Archmage Arugal", "Shadowfang Keep", 1, 2353),
@@ -97,7 +102,7 @@ public static partial class Bosses
             ],
         },
         // ───── 3: tier 2 ─────
-        new("onyxia", "Onyxia", "Onyxia's Lair", 3, 8570), new("vaelastrasz", "Vaelastrasz the Corrupt", "Blackwing Lair", 3, 13992), new("broodlord", "Broodlord Lashlayer", "Blackwing Lair", 3, 14308), new("chromaggus", "Chromaggus", "Blackwing Lair", 3, 14367), new("nefarian", "Nefarian", "Blackwing Lair", 3, 11380), new("ossirian", "Ossirian the Unscarred", "Ruins of Ahn'Qiraj", 3, 15432), new("veklor", "Emperor Vek'lor", "Temple of Ahn'Qiraj", 3, 15778), new("cthun", "C'Thun", "Temple of Ahn'Qiraj", 3, 15787) { Fixed = true },
+        new("onyxia", "Onyxia", "Onyxia's Lair", 3, 8570), new("vaelastrasz", "Vaelastrasz the Corrupt", "Blackwing Lair", 3, 13992), new("broodlord", "Broodlord Lashlayer", "Blackwing Lair", 3, 14308), new("chromaggus", "Chromaggus", "Blackwing Lair", 3, 14367), new("nefarian", "Nefarian", "Blackwing Lair", 3, 11380), new("ossirian", "Ossirian the Unscarred", "Ruins of Ahn'Qiraj", 3, 15432), new("veklor", "Emperor Vek'lor", "Temple of Ahn'Qiraj", 3, 15778), new("cthun", "C'Thun", "Temple of Ahn'Qiraj", 3, 15556) { Fixed = true },
         // ───── 4: tier 3 ─────
         new("azuregos", "Azuregos", "Azshara", 4, 11460), new("anubrekhan", "Anub'Rekhan", "Naxxramas", 4, 15931), new("faerlina", "Grand Widow Faerlina", "Naxxramas", 4, 15940), new("patchwerk", "Patchwerk", "Naxxramas", 4, 16174), new("thaddius", "Thaddius", "Naxxramas", 4, 16137), new("sapphiron", "Sapphiron", "Naxxramas", 4, 16033), new("kelthuzad", "Kel'Thuzad", "Naxxramas", 4, 15945),
         // ───── 5: tier 4 ─────

@@ -12,7 +12,8 @@ public sealed record Patch(Figure Figure, float Reach)
 {
     /// <summary>`Wide`: of a lane, an arm, a wave or a tile, and the whole angle of a fan. `Inner`: where a ring begins or a wave starts. `Turn`: where it points. `Spin`: how fast arms turn once they burn. `Gap`: how wide the hole in a wave is, `GapAt` where.</summary>
     public float Wide = 2, Inner, Turn, Spin, Speed = 8, After, Warn = 1.3f, Lasts, Gap, GapAt, Hole = 2.8f; public int Arms = 3, Odd; /// <summary>It lies where the hero stands and not where the boss does. A high wave cannot be jumped.</summary>
-    public bool OnHero, High, /* it goes where the boss goes */ Follows; public Vector2 Off; public Vector2[] Holes = [];
+    public bool OnHero, High, /* it goes where the boss goes */ Follows; /// <summary>How fast it draws everybody on it towards its middle, from the first warning on. Below nought it pushes them away.</summary>
+    public float Pull; public Vector2 Off; public Vector2[] Holes = [];
     /// <summary>How long it is dangerous after it has struck.</summary>
     public float Life => Figure == Figure.Wave ? (Reach - Inner) / Speed : Lasts; public float Front(float t) => Inner + Speed * Math.Max(0, t);
     static float Round(float a) { a %= MathF.Tau; return a > MathF.PI ? a - MathF.Tau : a < -MathF.PI ? a + MathF.Tau : a; }
@@ -61,6 +62,28 @@ public static class Grounds
     public static Patch[] Tide(int dry) => [new Patch(Figure.Haven, 22) { Arms = dry, Hole = 3, Warn = 2.3f, Lasts = 2.6f }];
     /// <summary>Keli'dan: walls of fire run outward, too high to jump. Each has one hole, the first not far from the hero, the next always a good way on.</summary>
     public static Patch[] Walls(int walls, float turn = 105) => [.. Enumerable.Range(0, walls).Select(i => new Patch(Figure.Wave, 20) { Inner = 2.5f, Speed = 6.2f, Wide = 1.5f, High = true, Gap = 76 * Deg, GapAt = Math.Sign(turn) * (i * Math.Abs(turn) + 55) * Deg, Warn = 1.15f, After = i * 2.3f })];
+    // ───── more of them, for the campaign ─────
+    static Vector2 At(float degrees, float far) => new(MathF.Sin(degrees * Deg) * far, MathF.Cos(degrees * Deg) * far);
+    /// <summary>Many small ones around the boss, one after the other, spread as evenly as the seeds of a sunflower.</summary>
+    public static Patch[] Hail(int many, float r = 2.6f, float far = 17, float every = .14f, float lasts = 0) => [.. Enumerable.Range(0, many).Select(i => new Patch(Figure.Disc, r) { Off = At(i * 137.5f + 20, 3.5f + (far - 3.5f) * MathF.Sqrt((i * 7 % many + .5f) / many)), After = i * every, Warn = 1.15f, Lasts = lasts })];
+    /// <summary>A ring closes around the hero: one stays inside. Then the middle goes up as well, and one has to be out again.</summary>
+    public static Patch[] Cage(float inner = 3, float reach = 11, float then = 1.25f) => [new Patch(Figure.Ring, reach) { OnHero = true, Inner = inner, Warn = 1.25f, Lasts = .35f }, new Patch(Figure.Disc, inner + 1.4f) { OnHero = true, After = .01f, Warn = 1.25f + then }];
+    /// <summary>A breath that wanders from one side to the other. Behind it there is room again.</summary>
+    public static Patch[] Sweep(int parts = 5, float all = 200, float reach = 16, float every = .34f, bool back = false) => [.. Enumerable.Range(0, parts).Select(i => new Patch(Figure.Fan, reach) { Wide = all / parts * 1.12f * Deg, Turn = (back ? -1 : 1) * (-all / 2 + all / parts * (i + .5f)) * Deg, After = i * every, Warn = 1.0f, Lasts = .5f })];
+    /// <summary>First one half of the room, then the other.</summary>
+    public static Patch[] Halves(int turns = 2, float reach = 24, float every = 2.0f) => [.. Enumerable.Range(0, turns).Select(i => new Patch(Figure.Fan, reach) { Wide = 180 * Deg, Turn = (i % 2 == 0 ? 90 : -90) * Deg, After = i * every, Warn = 1.5f, Lasts = .8f })];
+    /// <summary>Lanes beside each other, every second one first.</summary>
+    public static Patch[] Rows(int rows = 5, float wide = 4, float reach = 44, float every = 0, bool other = false) => [.. Enumerable.Range(0, rows).Select(i => new Patch(Figure.Lane, reach) { Wide = wide, Off = new((i - (rows - 1) / 2f) * wide * 2 + (other ? wide : 0), -reach / 2), After = i * every, Warn = 1.35f, Lasts = .7f })];
+    /// <summary>Steps outward: the middle, a ring around it, one around that. Or the other way.</summary>
+    public static Patch[] Steps(int steps = 3, float each = 5.5f, float every = .95f, bool inward = false) => [.. Enumerable.Range(0, steps).Select(i => (inward ? steps - 1 - i : i) is var k && k == 0 ? new Patch(Figure.Disc, each) { After = i * every, Warn = 1.2f, Lasts = .45f } : new Patch(Figure.Ring, each * (k + 1)) { Inner = each * k, After = i * every, Warn = 1.2f, Lasts = .45f })];
+    /// <summary>Beams that stand still like a star, and then once more between them.</summary>
+    public static Patch[] Star(int arms = 6, float reach = 22, int turns = 2) => [.. Enumerable.Range(0, turns).Select(i => new Patch(Figure.Spokes, reach) { Arms = arms, Wide = 2.6f, Turn = i * MathF.PI / arms, After = i * 1.5f, Warn = 1.3f, Lasts = .6f })];
+    /// <summary>A beam or two that go around for a long time. One walks along with them.</summary>
+    public static Patch[] Beam(int arms, float spin, float lasts, float reach = 40, float wide = 3) => [new Patch(Figure.Spokes, reach) { Arms = arms, Wide = wide, Spin = spin * Deg, Turn = 180f / arms * Deg, Warn = 1.7f, Lasts = lasts }];
+    /// <summary>It draws everybody to its middle, and then the middle goes off.</summary>
+    public static Patch[] Maw(float reach = 17, float pull = 3.4f, float r = 6.5f) => [new Patch(Figure.Disc, r) { Warn = 2.4f, Lasts = .5f }, new Patch(Figure.Disc, .1f) { Pull = pull, Hole = reach, Warn = 2.3f }];
+    /// <summary>A trail under the hero's feet that goes on burning: one must not come back to where one has been.</summary>
+    public static Patch[] Trail(int blows, float r = 2.6f, float every = .42f, float lasts = 4) => Heels(blows, r, every, lasts);
     /// <summary>A line of fire from above along which a dragon flies.</summary>
     public static Patch Strafe => new(Figure.Lane, 44) { Wide = 5, Warn = 1.35f, Lasts = 3.6f };
 }

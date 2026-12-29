@@ -8,7 +8,8 @@ public sealed class Overlord(Duelist me, float skill, int seed)
 {
     readonly Random dice = new(seed); readonly float[] wait = new float[me.Boss!.Feats.Length]; float rest = 1.1f, side = 1, sideLeft; string? then; int part; Attack? last;
     /// <summary>What it called out with its last move, if anything. The picture reads and forgets it.</summary>
-    public string? Said;
+    public string? Said; /// <summary>The move it has just begun.</summary>
+    public string? Called;
     float Between(float a, float b) => a + (b - a) * dice.NextSingle();
     public void Tick(float dt)
     {
@@ -24,7 +25,7 @@ public sealed class Overlord(Duelist me, float skill, int seed)
             float sum = 0; bool Can(int i) { var f = boss.Feats[i]; return !f.Follow && f.From <= me.Part && wait[i] <= 0 && gap >= f.Near && gap <= f.Far && f.What != last && !(f.What.Way is not Way.Floor && !boss.Fixed && !b.Stage.Sees(me.Pos, me.Foe.Pos)); }
             for (int i = 0; i < wait.Length; i++) if (Can(i)) sum += boss.Feats[i].Weight; if (sum <= 0) { last = null; return; } float at = dice.NextSingle() * sum; for (int i = 0; i < wait.Length; i++) if (Can(i) && (at -= boss.Feats[i].Weight) <= 0) { pick = i; break; }
         }
-        if (pick < 0) return; var feat = boss.Feats[pick]; wait[pick] = feat.Wait * Between(.85f, 1.25f) * (1 - .10f * me.Part); then = feat.Then; last = feat.What; rest = Between(.45f, 1.0f) * (1.25f - .25f * skill) * (1 - .15f * me.Part); if (feat.Say is not null) Said = feat.Say; me.Wish = default; me.Unleash(feat.What);
+        if (pick < 0) return; var feat = boss.Feats[pick]; wait[pick] = feat.Wait * Between(.85f, 1.25f) * (1 - .10f * me.Part) / boss.Haste; then = feat.Then; last = feat.What; rest = Between(.45f, 1.0f) * (1.25f - .25f * skill) * (1 - .15f * me.Part) / boss.Haste; Said = feat.Say; Called = feat.What.Name; me.Wish = default; me.Unleash(feat.What);
     }
     Vector2 Around(Stage stage, Vector2 way)
     {

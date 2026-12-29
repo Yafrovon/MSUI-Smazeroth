@@ -6,7 +6,8 @@ public enum Phase { Intro, Fight, Fallen, Last, Over }
 public enum What { Begins, Lands, Slams, Jumps, Rolls, Hits, Blocks, Parries, Cracks, Dodges, Flies, Falls, Rises, Wall, Grabs, Seizes, Throws, Breaks, Great, Commits, Strokes, Broken, Tech, Shot, Clash, Drops, Drop, Spell, Slips, Round, Fight, Out, Time, Wins, Gone, /* the floor in a boss fight: a warning is laid, it strikes, it is over */ Lays, Burns, Cools, /* a boss: its next part begins */ Rages }
 public readonly record struct Event(What What, Duelist Who, Attack? Blow, float Amount, Vector2 At, string Text, int Id, bool Heavy);
 /// <summary>Something that flies.</summary>
-public sealed class Shot { public int Id; public required Duelist By; public required Attack What; public Vector2 Pos, Way; public float Left, High = 1.25f, Fall; public bool Last; }
+public sealed class Shot { public int Id; public required Duelist By; public required Attack What; public Vector2 Pos, Way; public float Left, High = 1.25f, Fall; public bool Last; /// <summary>Which throw it belongs to: a whole volley of a boss strikes once in full, the rest of it only grazes.</summary>
+    public int Volley; }
 /// <summary>Something that comes down on a place.</summary>
 public sealed class Drop { public required Duelist By; public required Attack What; public Vector2 At; public float Left; public int Id; }
 
@@ -33,10 +34,11 @@ public sealed partial class Bout
         switch (a.Way)
         {
             case Way.Floor: Lay(by, a, a.Ground ?? [], false); break;
+            case Way.Leap: if (far < a.Reach && v.High < a.High) Meet(by, v, Of(by, a), a, d); if (a.Ground is { } after) Lay(by, a, after, false); break;
             case Way.Swing or Way.Rush: { bool near = far < (a.Way == Way.Rush ? 2.2f : a.Reach) && (far < .6f || Off(by, d) < a.Arc / 2 + 6) && MathF.Abs(v.High - by.High) < a.High; if (near) Meet(by, v, Of(by, a), a, d); break; }
             case Way.Round: if (far < a.Reach && MathF.Abs(v.High - by.High) < a.High) Meet(by, v, Of(by, a), a, d); break;
             case Way.Cone: if (Eyes(by, v) && far < a.Reach && Off(by, d) < a.Arc / 2 + 8 && v.High < a.High) Meet(by, v, Of(by, a), a, d); break;
-            case Way.Shot: { bool up = by.High > .4f; var to = far > -.2f ? Vector2.Normalize(d) : by.Ahead; if (Off(by, d) > 60) to = by.Ahead; if (a.Count > 1) { float turn = (Shots.Count(s => s.By == by && s.What == a) - (a.Count - 1) / 2f) * .16f; to = new(to.X * MathF.Cos(turn) - to.Y * MathF.Sin(turn), to.X * MathF.Sin(turn) + to.Y * MathF.Cos(turn)); } var s_ = new Shot { Id = ++ids, By = by, What = a, Pos = by.Pos + to * (by.Girth + .3f), Way = to * a.Speed, Left = a.Reach, High = 1.25f + by.High, Fall = up ? MathF.Max(0, (by.High + .1f) / MathF.Max(.2f, d.Length() / a.Speed)) : 0 }; Shots.Add(s_); Tell(What.Shot, by, a, id: s_.Id); break; }
+            case Way.Shot: { bool up = by.High > .4f; var to = far > -.2f ? Vector2.Normalize(d) : by.Ahead; if (Off(by, d) > 60) to = by.Ahead; if (a.Count > 1) { float turn = (Shots.Count(s => s.By == by && s.What == a) - (a.Count - 1) / 2f) * .16f; to = new(to.X * MathF.Cos(turn) - to.Y * MathF.Sin(turn), to.X * MathF.Sin(turn) + to.Y * MathF.Cos(turn)); } var s_ = new Shot { Id = ++ids, By = by, What = a, Pos = by.Pos + to * (by.Girth + .3f), Way = to * a.Speed, Left = a.Reach, Volley = by.Tried, High = 1.25f + by.High, Fall = up ? MathF.Max(0, (by.High + .1f) / MathF.Max(.2f, d.Length() / a.Speed)) : 0 }; Shots.Add(s_); Tell(What.Shot, by, a, id: s_.Id); break; }
             case Way.Fall: { var at = v.Pos; if (d.Length() > a.Reach) at = by.Pos + Vector2.Normalize(d) * a.Reach; var x = new Drop { By = by, What = a, At = at, Left = a.Delay, Id = ++ids }; Drops.Add(x); Tell(What.Drops, by, a, at: at, id: x.Id); break; }
             case Way.Slip:
             {
@@ -114,14 +116,15 @@ public sealed partial class Bout
             var by = Rounds[^1]!; if (Clock > 1.1f && by.Now == Act.Free && !by.Air) { by.Wins(); Tell(What.Wins, by, text: Winner is null ? "round" : "all"); } if (Clock < FallenTime) return; if (Winner is not null) { Phase = Phase.Over; Clock = 0; return; } Round++; float a = A.Meter, b = B.Meter; Place(); A.Meter = a; B.Meter = b;
         }
     }
+    int grazed = -1;
     void Fly(float dt)
     {
         foreach (var s in Shots.ToArray())
         {
-            var was = s.Pos; s.Pos += s.Way * dt; s.High = MathF.Max(.9f, s.High - s.Fall * dt); s.Left -= s.Way.Length() * dt; var v = s.By.Foe; var ab = s.Pos - was; float t = Math.Clamp(Vector2.Dot(v.Pos - was, ab) / MathF.Max(.0001f, ab.LengthSquared()), 0, 1); bool met = Vector2.Distance(v.Pos, was + ab * t) < s.What.Wide + v.Girth && s.High > v.High - .4f && s.High < v.High + 2.3f;
+            if (s.What.Homes > 0 && s.By.Foe is { } prey && prey.Now != Act.Dodge) { var to = prey.Pos - s.Pos; float turn = MathF.IEEERemainder(MathF.Atan2(to.X, to.Y) - MathF.Atan2(s.Way.X, s.Way.Y), MathF.Tau), most = s.What.Homes * MathF.PI / 180 * dt; if (MathF.Abs(turn) < 1.7f) { turn = Math.Clamp(turn, -most, most); float c = MathF.Cos(turn), n = MathF.Sin(turn); s.Way = new(s.Way.X * c + s.Way.Y * n, -s.Way.X * n + s.Way.Y * c); } } var was = s.Pos; s.Pos += s.Way * dt; s.High = MathF.Max(.9f, s.High - s.Fall * dt); s.Left -= s.Way.Length() * dt; var v = s.By.Foe; var ab = s.Pos - was; float t = Math.Clamp(Vector2.Dot(v.Pos - was, ab) / MathF.Max(.0001f, ab.LengthSquared()), 0, 1); bool met = Vector2.Distance(v.Pos, was + ab * t) < s.What.Wide + v.Girth && s.High > v.High - .4f && s.High < v.High + 2.3f;
             // Two of them that meet put each other out.
             if (Shots.FirstOrDefault(o => o.By != s.By && Vector2.Distance(o.Pos, s.Pos) < o.What.Wide + s.What.Wide + .3f) is { } other) { Tell(What.Clash, s.By, s.What, at: s.Pos, id: s.Id); Tell(What.Clash, other.By, other.What, at: other.Pos, id: other.Id); Shots.Remove(s); if (other.What.Damage <= s.What.Damage * 1.4f) Shots.Remove(other); continue; }
-            if (met) { if (v.Now == Act.Dodge && v.Safe) { if (!s.Last) { s.Last = true; v.Dodged++; v.Meter = MathF.Min(Feel.Meter, v.Meter + 3); Tell(What.Dodges, v, s.What); } } else { Meet(s.By, v, Of(s.By, s.What), s.What, s.Way); Tell(What.Clash, s.By, s.What, 1, at: s.Pos, id: s.Id); Shots.Remove(s); continue; } }
+            if (met) { if (v.Now == Act.Dodge && v.Safe) { if (!s.Last) { s.Last = true; v.Dodged++; v.Meter = MathF.Min(Feel.Meter, v.Meter + 3); Tell(What.Dodges, v, s.What); } } else { var harm = Of(s.By, s.What); if (s.By.Boss is not null && s.What.Count > 1) { if (grazed == s.Volley) harm = harm with { Damage = harm.Damage * .2f, Stun = .12f, Up = 0, Away = 0, Crush = 2 }; grazed = s.Volley; } Meet(s.By, v, harm, s.What, s.Way); Tell(What.Clash, s.By, s.What, 1, at: s.Pos, id: s.Id); Shots.Remove(s); continue; } }
             if (s.Left <= 0 || Stage.Room(s.Pos, out _) < -.45f) { Tell(What.Clash, s.By, s.What, at: s.Pos, id: s.Id); Shots.Remove(s); }
         }
     }

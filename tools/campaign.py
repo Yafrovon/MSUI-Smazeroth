@@ -3,8 +3,14 @@ Run after tools/setup.py, or in a checkout that has the data of the older game. 
 import glob, hashlib, json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); CLIENT = open('_work/client.txt', encoding='utf-8').read().strip() + '/Data'; FORCE = '--force' in sys.argv; WANT = [a for a in sys.argv[1:] if not a.startswith('--')] or ['classes', 'bosses', 'rooms', 'gear', 'sounds', 'pictures']; os.makedirs('_work/logs', exist_ok=True)
-ROOMS = {'monastery': 'MonasteryInstances', 'stratholme': 'Stratholme', 'spire': 'BlackRockSpire', 'moltencore': 'MoltenCore', 'bladesedge': 'bladesedgearena', 'lordaeron': 'PVPLordaeron'}
-PICTURES = ['Monastery', 'Strathome', 'BlackrockSpire', 'MoltenCore', 'NagrandArenaBattlegrounds', 'BladesEdgeArena', 'RuinsofLordaeronBattlegrounds', 'BlackWingLair', 'Naxxramas', 'Karazhan', 'TempestKeep', 'BlackTemple', 'Raid', 'Outland']
+# Folder under _work/world, the client's name for the map, and for a large one which part of it: column, row and how many pieces of map around that.
+ROOMS = {
+    'monastery': 'MonasteryInstances', 'stratholme': 'Stratholme', 'spire': 'BlackRockSpire', 'moltencore': 'MoltenCore', 'bladesedge': 'bladesedgearena', 'lordaeron': 'PVPLordaeron',
+    'deadmines': 'DeadminesInstance', 'shadowfang': 'Shadowfang', 'maraudon': 'Mauradon', 'depths': 'BlackrockDepths', 'scholomance': 'SchoolofNecromancy', 'zulgurub': "Zul'gurub", 'onyxia': 'OnyxiaLairInstance', 'blackwing': 'BlackwingLair', 'ruins': 'AhnQiraj', 'temple': 'AhnQirajTemple',
+    'azshara': ('Kalimdor', '43,27', 1), 'naxxramas': 'Stratholme Raid', 'shattered': 'HellfireMilitary', 'morass': 'CavernsOfTime', 'labyrinth': 'AuchindounShadow', 'karazhan': 'Karazahn', 'gruul': 'GruulsLair', 'magtheridon': 'HellfireRaid', 'doom': ('Expansion01', '27,30', 1), 'serpentshrine': 'CoilfangRaid',
+    'tempest': 'TempestKeepRaid', 'zulaman': 'ZulAman', 'hyjal': 'HyjalPast', 'blacktemple': 'BlackTemple', 'sunwell': 'SunwellPlateau',
+}
+PICTURES = ['Monastery', 'Strathome', 'BlackrockSpire', 'MoltenCore', 'NagrandArenaBattlegrounds', 'BladesEdgeArena', 'RuinsofLordaeronBattlegrounds', 'BlackWingLair', 'Naxxramas', 'Karazhan', 'TempestKeep', 'BlackTemple', 'Raid', 'Outland', 'Deadmines', 'ShadowFangKeep', 'Maraudon', 'BlackrockDepths', 'Scholomance', 'ZulGurub', 'AhnQiraj20man', 'AhnQiraj40man', 'Kalimdor', 'HellfireCitadel', 'CavernsTime', 'Auchindoun', 'GruulsLair', 'HellfireCitadelRaid', 'CoilFang', 'ZulAman', 'Sunwell']
 def run(name, *a):
     log = f'_work/logs/campaign-{name}.log'
     with open(log, 'wb') as out: code = subprocess.run(['dotnet', *a], stdout=out, stderr=subprocess.STDOUT).returncode
@@ -41,10 +47,12 @@ if 'classes' in WANT and stale('friends', 'packs/friends/manifest.json', FRIENDS
 if 'classes' in WANT and (FORCE or not known()): jobs.append(spells)
 if 'classes' in WANT and stale('class-sounds', 'sounds/classes/sounds.json', 'data/class-sounds.json'): jobs.append(stamped('class-sounds', lambda: bake('class-sounds', 'sounds', CLIENT, 'data/class-sounds.json', '_work/sounds/classes'), 'data/class-sounds.json'))
 looks = ','.join(re.findall(r'new\("[a-z]+", "[^"]+", "[^"]+", \d, (\d+)\)', open(CORE + 'Bosses.cs', encoding='utf-8').read()))
+# Who else stands in their rooms: C'Thun's maw and his tentacles.
+looks += ',15787,15788,15789,15790'
 if 'bosses' in WANT and stale('bosses', 'packs/bosses/manifest.json', looks): jobs.append(stamped('bosses', lambda: pack('bosses', 'vanilla-creatures', 'packs/bosses', '--displays', looks), looks))
-if 'rooms' in WANT: jobs += [lambda n=n, m=m: pack('room-' + n, 'vanilla-world', 'world/' + n, '--map', m, '--all') for n, m in ROOMS.items() if missing(f'world/{n}/world.json')]
+if 'rooms' in WANT: jobs += [lambda n=n, m=m: pack('room-' + n, 'vanilla-world', 'world/' + n, '--map', *([m, '--all'] if isinstance(m, str) else [m[0], '--around', m[1], '--radius', str(m[2])]), '--max-tiles', '1200') for n, m in ROOMS.items() if missing(f'world/{n}/world.json')]
 if 'gear' in WANT and stale('gear', 'packs/campaign-gear/manifest.json', CORE + 'Wardrobe.cs', 'src/Legends.Bake/ArenaGear.cs'): jobs.append(stamped('gear', gear, CORE + 'Wardrobe.cs', 'src/Legends.Bake/ArenaGear.cs'))
 if 'sounds' in WANT and stale('sounds', 'sounds/bosses/sounds.json', 'data/boss-sounds.json'): jobs.append(stamped('sounds', lambda: bake('sounds', 'sounds', CLIENT, 'data/boss-sounds.json', '_work/sounds/bosses'), 'data/boss-sounds.json'))
-if 'pictures' in WANT and missing('game/misc/LoadScreenMoltenCore.png'): jobs.append(pictures)
-with ThreadPoolExecutor(4) as pool: [f.result() for f in [pool.submit(j) for j in jobs]]
+if 'pictures' in WANT and stale('pictures', 'game/misc/LoadScreenMoltenCore.png', *PICTURES): jobs.append(stamped('pictures', pictures, *PICTURES))
+with ThreadPoolExecutor(3) as pool: [f.result() for f in [pool.submit(j) for j in jobs]]
 print('The campaign is ready.')

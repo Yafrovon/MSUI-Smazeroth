@@ -9,7 +9,10 @@ public static partial class Fx
 {
     static Node3D World => Game.It.World; public static readonly VfxPalette Steel = VfxPalette.For("Physical");
     /// <summary>Lightning is blue, poison green, though both are nature.</summary>
-    public static Color Tone(School s, string? look) => s == School.Nature && look is not null && (look.Contains("Acid") || look.Contains("Poison") || look == "Web") ? new(.45f, .95f, .25f) : Colour(s);
+    static readonly string[] foul = ["acid", "poison", "slime", "web", "scarab", "swarm", "stomach", "toxic", "vile", "widow"];
+    /// <summary>Nature is lightning, or else venom. The name of an attack says which.</summary>
+    public static bool Foul(string look) => foul.Any(w => look.Contains(w, StringComparison.OrdinalIgnoreCase));
+    public static Color Tone(School s, string? look) => s == School.Nature && look is not null && (Foul(look)) ? new(.45f, .95f, .25f) : Colour(s);
     public static Color Colour(School s) => s switch { School.Fire => new(1, .52f, .16f), School.Frost => new(.42f, .72f, 1), School.Arcane => new(.78f, .48f, 1), School.Shadow => new(.62f, .32f, .92f), School.Holy => new(1, .87f, .45f), School.Nature => new(.62f, .82f, 1), _ => new(.86f, .84f, .80f) };
     static string Word(School s) => s switch { School.Steel => "Physical", School.Holy => "Holy", School.Nature => "Lightning", _ => s.ToString() };
 

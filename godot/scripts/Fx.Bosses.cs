@@ -6,7 +6,8 @@ namespace Legends;
 /// <summary>What the bosses throw. The client's bolt stays in the middle; around it is what makes it a boss's: a burning core, two tails that wind around each other, and a blow where it ends.</summary>
 public static partial class Fx
 {
-    static VfxPalette Theirs(School s, string look) => s switch { School.Fire => Flame_, School.Shadow => Wraith, School.Nature => look.Contains("Poison") || look.Contains("Acid") || look.Contains("Slime") ? Lime : Leaf, School.Frost => Ice_, School.Holy => Light, School.Steel => Blade, _ => Pink };
+    static readonly VfxPalette Volt = new(new(.93f, .97f, 1), new(.34f, .58f, 1), new(.10f, .12f, .86f));
+    static VfxPalette Theirs(School s, string look) => s switch { School.Fire => Flame_, School.Shadow => Wraith, School.Nature => Foul(look) ? Lime : look.Contains("Lightning") ? Volt : Leaf, School.Frost => Ice_, School.Holy => Light, School.Steel => Blade, _ => Pink };
     /// <summary>The body of a boss's bolt. It follows the bolt and goes out with it.</summary>
     public static VfxNode Comet(Node3D bolt, School school, string look, float size, bool many)
     {

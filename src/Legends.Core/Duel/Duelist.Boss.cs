@@ -22,8 +22,19 @@ public sealed partial class Duelist
         const float rad = MathF.PI / 180; Patch? mark = a.Way switch
         {
             Way.Swing or Way.Cone when a.Lead > .42f => new(Figure.Fan, a.Reach + Foe.Girth) { Wide = (a.Arc + 6) * rad, Warn = a.Lead },
-            Way.Round => new(Figure.Disc, a.Reach + Foe.Girth) { Warn = a.Lead, Follows = a.Walks, Lasts = (a.Count - 1) * a.Gap }, Way.Rush => new(Figure.Lane, a.Reach + Girth) { Wide = Girth * 2 + .6f, Warn = a.Lead }, _ => null
-        }; if (mark is not null) Bout.Lay(this, a, [mark], true);
+            Way.Round => new(Figure.Disc, a.Reach + Foe.Girth) { Warn = a.Lead, Follows = a.Walks, Lasts = (a.Count - 1) * a.Gap }, Way.Rush => new(Figure.Lane, a.Reach + Girth) { Wide = Girth * 2 + .6f, Warn = a.Lead }, Way.Leap => new(Figure.Disc, a.Reach + Foe.Girth) { OnHero = true, Warn = a.Lead }, _ => null
+        }; if (a.Way == Way.Leap) { from = Pos; aim = Bout.Stage.Keep(Foe.Pos, Girth * .8f); } else if (a.Glide > 0) { from = Pos; aim = Bout.Stage.Keep(Bout.Stage.Go(Pos, Pos + Ahead * a.Glide), Girth); } if (mark is not null) Bout.Lay(this, a, [mark], true);
+    }
+    Vector2 from, aim;
+    /// <summary>A boss in the air: on its way down upon the hero, or so high that nobody reaches it.</summary>
+    void Soar(float dt)
+    {
+        var a = Now == Act.Attack ? Blow : null; float want = 0; if (a is { Way: Way.Leap } && !landed)
+        {
+            const float jump = .55f; float left = a.Lead - Clock; if (a.Blinks) { if (left < .12f) Pos = aim; } else if (left < jump) { float k = 1 - Math.Clamp(left / jump, 0, 1); Pos = Vector2.Lerp(from, aim, k); want = 4 * k * (1 - k) * MathF.Min(6, 1.5f + Vector2.Distance(from, aim) * .35f); High = want; return; }
+        }
+        else if (a is { Aloft: > 0 }) { /* Up at once, down again in the last second, when one may strike it. */ float end = Length - Clock; want = a.Aloft * Math.Clamp(Clock / .5f, 0, 1) * Math.Clamp(end / .8f, 0, 1); if (a.Glide > 0 && landed) { float k = Math.Clamp((Clock - a.Lead - (a.Ground is { Length: > 0 } g ? g.Min(p => p.Warn) : 0)) / 1.1f, 0, 1); Pos = Vector2.Lerp(from, aim, k * k * (3 - 2 * k)); } }
+        High += (want - High) * (1 - MathF.Exp(-dt * 12)); if (High < .05f) High = 0;
     }
     /// <summary>A boss runs: it looks where it will go, and then it goes there, whoever has moved out of the way.</summary>
     Vector2 Storm(Attack a, float far)

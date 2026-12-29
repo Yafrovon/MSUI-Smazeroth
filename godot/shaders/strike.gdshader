@@ -24,6 +24,7 @@ uniform float live = 0.0;  // how strongly it burns
 uniform float hit = 0.0;   // the moment of the strike, fades
 uniform float age = 0.0;
 uniform float seed = 0.0;
+uniform vec3 tell = vec3(1.0, 0.13, 0.05); // the colour of the warning: red, but not where the floor is red by itself
 uniform vec3 hot = vec3(1.0, 0.85, 0.45);
 uniform vec3 mid = vec3(1.0, 0.35, 0.05);
 uniform vec3 cool = vec3(0.5, 0.05, 0.0);
@@ -50,7 +51,7 @@ void fragment() {
     vec3 n = normalize(cross(dFdy(seen), dFdx(seen)) + vec3(0.0, 1e-9, 0.0)); float level = smoothstep(0.3, 0.6, abs(n.y)) * smoothstep(1.0, 0.55, abs(l.y)); vec2 p = l.xz * size.xz - off, w = seen.xz; float along, d = depth_of(p, along); vec3 add = vec3(0.0); float cover = 0.0; float into = clamp(-d, 0.0, 50.0), r = length(p), a = atan(p.x, p.y);
     // ── the warning ──
     float warn = (1.0 - live) * smoothstep(0.0, 0.06, full) * step(live, 0.999); if (warn > 0.0) {
-        vec3 red = vec3(1.0, 0.13, 0.05); float inside = smoothstep(0.03, -0.03, d), pulse = 0.82 + 0.18 * sin(age * mix(6.0, 22.0, full)); 
+        vec3 red = tell; float inside = smoothstep(0.03, -0.03, d), pulse = 0.82 + 0.18 * sin(age * mix(6.0, 22.0, full)); 
         float rim = smoothstep(0.17, 0.05, abs(d + 0.07)), halo = exp(-into * 1.5) * inside, outer = exp(-max(d, 0.0) * 5.0) * (1.0 - inside) * 0.35;
         float creep = figure == 6 || figure == 7 ? step(0.0, full) * full : step(along, full), edge = figure == 6 || figure == 7 ? 0.0 : exp(-pow((along - full) * reach * 1.6, 2.0)); float streak = pow(ridge(w * 1.3 + vec2(age * 0.5, -age * 0.35) + seed), 5.0) * 0.55 + fbm(w * 0.8 - age * 0.25) * 0.25; float hatch = smoothstep(0.55, 0.75, abs(fract((w.x + w.y) * 0.42 - age * 0.25) - 0.5) * 2.0) * 0.16;
         float body = inside * (0.10 + 0.16 * full + creep * (0.17 + streak * (0.55 + 0.6 * full) + hatch)) ; add += (mix(red, mid, 0.18) * body + red * (rim * 1.25 + halo * 0.30 + outer) * pulse + mix(red, hot, 0.35) * edge * inside * 0.55) * warn; cover += (inside * (0.34 + 0.22 * full * creep) + rim * 0.45) * warn;
