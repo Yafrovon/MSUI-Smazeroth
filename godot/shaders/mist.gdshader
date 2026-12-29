@@ -13,6 +13,6 @@ void fragment() {
 	float near = smoothstep(9.0, 2.0, distance(place.xz, hero.xz)), far = smoothstep(7.0, 2.0, distance(place.xz, other.xz)) * .35;
 	float shape = smoothstep(.30, .85, body) * (1.0 - smoothstep(.25, 1.0, up)) + thread * .55 * (1.0 - up) + smoothstep(.10, .0, up) * .5;
 	float soft = clamp(1.0 - abs(dot(normalize(VIEW), NORMAL)) * .3, 0.0, 1.0);
-	ALBEDO = tint * shape * soft * (max(near, far) * .62 + struck * near); 
+	ALBEDO = tint * shape * soft * (max(near, far) * .62 + struck * near);
 	ALPHA = 1.0;
 }
