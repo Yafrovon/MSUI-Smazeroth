@@ -28,7 +28,7 @@ Twelve arenas: Nagrand, Blade's Edge, the Ruins of Lordaeron, and nine rooms out
 
 ## The campaign
 
-`python tools/campaign.py` takes the later classes' beasts and spells, the bosses, their rooms and voices, the armour of all tiers and the loading pictures out of the same client. The rooms need about 3 GB in `_work/world` and a quarter of an hour the first time. It leaves alone what is already there and still up to date; `--force` makes everything anew. Without it the duels in Nagrand work as before and the campaign stays closed.
+`python tools/campaign.py` takes the later classes' beasts and spells, the bosses, their rooms and voices, the armour of all tiers and the loading pictures out of the same client. The rooms need about 3 GB in `_work/world` and between six minutes and a quarter of an hour the first time. It leaves alone what is already there and still up to date; `--force` makes everything anew. Without it the duels in Nagrand work as before and the campaign stays closed.
 
 Seven acts, one for each tier of armour from 0 to 6, with 56 bosses. Every raid of the game up to patch 2.4.3 is in it, and each boss stands in its own room and speaks with its own voice.
 
