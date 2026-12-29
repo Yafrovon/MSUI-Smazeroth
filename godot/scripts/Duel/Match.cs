@@ -93,7 +93,7 @@ public sealed partial class Match : Node3D
     }
     /// <summary>The people on the stands, never twice in a short time.</summary>
     void Crowd(float louder) { if (G.Showing || Bout.Total - cheered < 2.5f && louder < 0) return; cheered = Bout.Total; Sounds.Play("match/crowd", null, louder - 3); }
-    float gong = -1, cheered = -9; int greet; Fighter? fallen, victor; static Color Tone(Fighter f) => f.Class switch { "Paladin" => new(1, .80f, .36f), "Shaman" => new(.36f, .66f, 1), "Mage" => new(1, .42f, .88f), "Priest" => new(.86f, .72f, 1), _ => new(1, .36f, .16f) };
+    float gong = -1, cheered = -9; int greet; Fighter? fallen, victor; static Color Tone(Fighter f) => f.Class switch { "Paladin" => new(1, .80f, .36f), "Shaman" => new(.36f, .66f, 1), "Mage" => new(1, .42f, .88f), "Priest" => new(.86f, .72f, 1), "Rogue" => new(.68f, .34f, 1), "Hunter" => new(.80f, .95f, .30f), "Warlock" => new(.42f, 1, .20f), "Druid" => new(1, .60f, .16f), _ => new(1, .36f, .16f) };
     void Begin(Fighter f, Duel.Run run)
     {
         Greats++; var s = run.What; var m = Fx.Moment(f.Class, s.Nr); f.Moment = m; Fx.Kindle(f, Tone(f), s.Level); Sounds.Play("glint", f.GlobalPosition, 2); Hud.Great(f, s); m.Begin(this, f, run); moments.Add((m, run.Clock));
@@ -128,6 +128,10 @@ public sealed partial class Match : Node3D
         ["Warrior 3"] = (17, 3.6f), ["Warrior 4"] = (17, 3.0f), ["Warrior 9"] = (18, 4.2f), ["Warrior 10"] = (20, 5.0f),
         ["Mage 1"] = (19, 4.6f), ["Mage 3"] = (17, 2.6f), ["Mage 4"] = (16, 3.0f), ["Mage 6"] = (19, 3.8f), ["Mage 9"] = (16.5f, 3.2f), ["Mage 10"] = (17, 3.0f),
         ["Shaman 1"] = (16, 3.4f), ["Shaman 2"] = (17, 3.2f), ["Shaman 3"] = (16, 3.2f), ["Shaman 5"] = (19, 3.0f), ["Shaman 6"] = (17.5f, 3.2f), ["Shaman 8"] = (17, 4.0f), ["Shaman 9"] = (20, 5.2f),
+        ["Rogue 4"] = (15, 2.6f), ["Rogue 6"] = (15, 3.4f), ["Rogue 10"] = (15, 2.4f),
+        ["Hunter 2"] = (20, 3.0f), ["Hunter 3"] = (17, 4.4f), ["Hunter 4"] = (16, 2.9f), ["Hunter 5"] = (18, 3.6f), ["Hunter 8"] = (16, 3.0f), ["Hunter 9"] = (22, 4.4f), ["Hunter 10"] = (18, 4.0f),
+        ["Warlock 1"] = (19, 4.4f), ["Warlock 3"] = (19, 4.6f), ["Warlock 5"] = (18, 3.4f), ["Warlock 6"] = (17, 3.2f), ["Warlock 7"] = (21, 2.6f), ["Warlock 8"] = (18.5f, 3.8f), ["Warlock 10"] = (16, 2.8f),
+        ["Druid 1"] = (18, 4.4f), ["Druid 2"] = (15, 2.6f), ["Druid 4"] = (21, 5.4f), ["Druid 5"] = (17, 2.8f), ["Druid 6"] = (20, 5.2f), ["Druid 7"] = (16, 2.4f), ["Druid 8"] = (17, 3.2f), ["Druid 9"] = (20, 4.4f), ["Druid 10"] = (24, 6.2f),
         ["Priest 2"] = (18, 4.2f), ["Priest 5"] = (13, 3.4f), ["Priest 6"] = (17, 2.8f), ["Priest 8"] = (19, 4.4f), ["Priest 9"] = (19, 4.6f), ["Priest 10"] = (17, 4.0f),
     };
     float chosen = float.NaN, think; bool shut;

@@ -66,7 +66,7 @@ public sealed partial class Duelist
     bool Strike(char key)
     {
         if (!Open || Now == Act.Guarded) return false; if (Air) { string was_ = chainLeft > 0 && Chain.StartsWith('a') || Now == Act.Attack && Chain.StartsWith('a') ? Chain : ""; string path_ = was_ == "" ? "a" + key : was_ + key; if (!Kit.Strings.ContainsKey(path_)) { if (key is not ('L' or 'H') || was_.EndsWith('H') || was_.Length > 3) return false; path_ = "a" + key; } Go(path_); return true; }
-        string was = chainLeft > 0 || Now == Act.Attack ? Chain : ""; if (was.StartsWith('a')) was = ""; if (key == 'M') { Go("M", was.Contains('M') ? "M" : was + "M"); return true; } was = was.Replace("M", ""); string path = was + key; if (!Kit.Strings.ContainsKey(path) || key is 'S' or 'T') path = key.ToString(); if (!Kit.Strings.ContainsKey(path)) return false; Go(path); return true;
+        string was = chainLeft > 0 || Now == Act.Attack ? Chain : ""; if (was.StartsWith('a')) was = ""; if (key == 'M') { Go("M", was.Contains('M') ? "M" : was + "M"); return true; } was = was.Replace("M", ""); /* Which way one leans when a string begins with the heavy button. */ if (key == 'H' && was == "" && Boss is null && Wish.LengthSquared() > .3f) { var to = Foe.Pos - Pos; float lean = to.LengthSquared() < .01f ? 0 : Vector2.Dot(Vector2.Normalize(Wish), Vector2.Normalize(to)); string way = lean > .75f ? "F" : lean < -.65f ? "B" : ""; if (way != "" && Kit.Strings.ContainsKey(way)) { Go(way, "H"); return true; } } string path = was + key; if (!Kit.Strings.ContainsKey(path) || key is 'S' or 'T') path = key.ToString(); if (!Kit.Strings.ContainsKey(path)) return false; Go(path); return true;
     }
     void Go(string path, string? chain = null)
     {
@@ -100,7 +100,7 @@ public sealed partial class Duelist
     // ───────────── one step ─────────────
     internal void Tick(float dt)
     {
-        if (next is not null) { nextLeft -= dt; if (nextLeft <= 0) next = null; } if (Stop > 0) { Stop -= dt; return; } Clock += dt; chainLeft -= dt; calm += dt; if (Boss is not null) Mend(dt); if (Now != Act.Dodge) Dodges = MathF.Min(Feel.Dodges, Dodges + dt / Feel.DodgeRefill);
+        /* The next blow of a string may be asked for as early as one likes: it waits for the one before it. */ if (next is not null && !(Now == Act.Attack && next is "L" or "H")) { nextLeft -= dt; if (nextLeft <= 0) next = null; } if (Stop > 0) { Stop -= dt; return; } Clock += dt; chainLeft -= dt; calm += dt; if (Boss is not null) Mend(dt); if (Now != Act.Dodge) Dodges = MathF.Min(Feel.Dodges, Dodges + dt / Feel.DodgeRefill);
         if (Guarding) { GuardFor += dt; Guard = MathF.Max(1, Guard - dt * 7); } else { GuardFor = 0; if (calm > .7f && Boss is null) Guard = MathF.Min(100, Guard + dt * 26); } if (Now == Act.Free && Wish.LengthSquared() < .1f || Guarding) Idle += dt; else if (Now is not (Act.Down or Act.Held or Act.Hurt)) Idle = 0;
         var to = Foe.Pos - Pos; float far = to.Length(); var v = Vector2.Zero; if (next is not null) Try(); var wish = Wish.LengthSquared() > 1 ? Vector2.Normalize(Wish) : Wish;
         switch (Now)

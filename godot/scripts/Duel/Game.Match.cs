@@ -48,7 +48,7 @@ public partial class Game
     public void Attract() { if (Main.Trying && !Main.Has("--attract") || Showing || Match is not null || opening is { IsCompleted: false }) return; opening = Attract_(); }
     async Task Attract_()
     {
-        Backstage = true; try { string a = Kit.Classes[GD.Randi() % Kit.Classes.Length], b; do b = Kit.Classes[GD.Randi() % Kit.Classes.Length]; while (b == a); await Fights(new Bill(a, b, "nagrand", 0, 0, 1.4f)); if (Match is { } m) { m.Hud.Visible = false; Showing = true; } } catch (Exception e) { GD.PrintErr("[title] " + e.Message); } finally { Backstage = false; } if (Showing && Menu.Page == "Front") Menu.Front();
+        Backstage = true; try { string a = Menu.Folk[(int)(GD.Randi() % Menu.Folk.Length)], b; do b = Menu.Folk[(int)(GD.Randi() % Menu.Folk.Length)]; while (b == a); await Fights(new Bill(a, b, "nagrand", 0, 0, 1.4f)); if (Match is { } m) { m.Hud.Visible = false; Showing = true; } } catch (Exception e) { GD.PrintErr("[title] " + e.Message); } finally { Backstage = false; } if (Showing && Menu.Page == "Front") Menu.Front();
     }
     /// <summary>Away with the fight behind the title.</summary>
     async Task Enough() { if (opening is { IsCompleted: false } o) { Backstage = false; note.Text = ""; await Fade(1, .2f); await o; } Showing = false; }
@@ -67,6 +67,18 @@ public partial class Game
     async Task TryGreats()
     {
         string a = Main.Value("--a") ?? "Warrior", b = Main.Value("--b") ?? "Paladin"; var nr = Main.Value("--n") is { } list ? list.Split(',').Select(int.Parse).ToArray() : [.. Enumerable.Range(1, 10)]; float far = Main.Number("--far", 7); bool hot = Main.Has("--hot"); await Fights(new Bill(a, b, "nagrand", 1, 1), 1); var m = Match!; m.Bout.Endless = true; foreach (var h in m.Hands) h!.Driven = Vector2.Zero; while (m.Bout.Phase != Phase.Fight) await Frame(); await Sleep(.6);
+        // Many ordinary moves, one or two pictures each: `--moves=LLL,LHH,F,B,aLH`, or `--moves=all`.
+        if (Main.Value("--moves") is { } many)
+        {
+            var me = m.A.Rules; var foe = m.B.Rules; foreach (string path in many == "all" ? Kit.Pages.Select(p => p.Path).Where(me.Kit.Strings.ContainsKey) : many.Split(','))
+            {
+                me.Pos = new(-1, -far / 2); foe.Pos = new(-1, far / 2); me.Yaw = 0; foe.Yaw = MathF.PI; me.Health = foe.Health = 100; m.A.Keep(); m.B.Keep(); for (int i = 0; i < 300 && (foe.Now != Legends.Duel.Act.Free || me.Now != Legends.Duel.Act.Free); i++) await Frame(); await Sleep(.35); me.Pos = new(-1, -far / 2); foe.Pos = new(-1, far / 2);
+                float before = foe.Health; string keys = path.TrimStart('a') switch { "F" or "B" => "H", "M" => "M", var q => q }; if (path[0] == 'a') { me.Press("J"); await Sleep(.16); } if (path is "F" or "B") m.Hands[0]!.Driven = new(path == "F" ? 1 : -1, 0); if (path is "T" or "S") { me.WantGuard = true; keys = path == "T" ? "H" : "L"; } double from = Clock; int pressed = 0, k = 0; double struck = -1; float last = before; string did = ""; Legends.Duel.Attack? seen = null; double at = 0;
+                while (Clock - from < 2.2) { if (pressed < keys.Length && Clock - from > .04 && (pressed == 0 || me.Blow is not null && me.Blow != seen)) { seen = me.Blow; me.Press(keys[pressed++].ToString()); at = Clock; } if (pressed == keys.Length && Clock - at > .12) { me.WantGuard = false; m.Hands[0]!.Driven = Vector2.Zero; } if (me.Blow is { } blow) did = blow.Spell ?? blow.Name; if (foe.Health < last) { last = foe.Health; struck = Clock; k = 0; } if (struck > 0 && pressed == keys.Length && Clock - struck > .07 + .17 * k && k < 2) { if (struck > at + .05) await Shot($"moves-{a}-{path}-{k}"); k++; } if (struck > 0 && Clock - struck > (me.Now == Legends.Duel.Act.Attack ? 1.0 : .5)) break; await Frame(); }
+                if (struck < 0) await Shot($"moves-{a}-{path}-0"); GD.Print($"[moves] {a} {path}: {did}, took {before - foe.Health:0.0}");
+            }
+            return;
+        }
         // One ordinary move, seen closely: `--move=T` is guard and heavy, `--move=LLL` a string.
         if (Main.Value("--move") is { } move) { var me = m.A.Rules; var foe = m.B.Rules; me.Pos = new(-1, -far / 2); foe.Pos = new(-1, far / 2); me.Yaw = 0; foe.Yaw = MathF.PI; m.A.Keep(); m.B.Keep(); await Sleep(.6); if (move is "T" or "S") { me.WantGuard = true; me.Press(move == "T" ? "H" : "L"); me.WantGuard = false; } double from = Clock; int k = 0, pressed = 0; while (Clock - from < 1.9) { if (move is not ("T" or "S") && pressed < move.Length && Clock - from > pressed * .16) me.Press(move[pressed++].ToString()); if (Clock - from > .16 + k * .12) await Shot($"move-{a}-{move}-{k++:00}"); await Frame(); } return; }
         foreach (int n in nr)
@@ -84,6 +96,11 @@ public partial class Game
         void Tap(Godot.Key k, bool down = true) => Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = k, Keycode = k, Pressed = down }); var me = m.A.Rules; var log = new List<string>(); async Task Try_(string what, Godot.Key k, double wait, Func<string> said) { Tap(k); await Sleep(wait); log.Add($"{what}: {said()}"); Tap(k, false); await Sleep(.55); }
         var was = me.Pos; await Try_("D", Godot.Key.D, .5, () => $"went {(me.Pos - was).Length():0.0}"); was = me.Pos; await Try_("W", Godot.Key.W, .4, () => $"went {(me.Pos - was).Length():0.0}"); await Try_("J", Godot.Key.J, .04, () => $"{me.Now} {me.Blow?.Name}"); await Try_("K", Godot.Key.K, .04, () => $"{me.Now} {me.Blow?.Name}"); await Try_("L", Godot.Key.L, .2, () => $"guarding {me.Guarding}"); await Try_("Space", Godot.Key.Space, .15, () => $"high {me.High:0.0}"); await Sleep(.5); await Try_("Shift", Godot.Key.Shift, .1, () => $"{me.Now}"); await Try_("U", Godot.Key.U, .05, () => $"{me.Now}"); await Try_("I", Godot.Key.I, .05, () => $"{me.Now} {me.Blow?.Name}"); var foe = m.B.Rules; await Try_("second player 4", Godot.Key.Kp4, .04, () => $"{foe.Now} {foe.Blow?.Name}"); was = foe.Pos; await Try_("second player left", Godot.Key.Left, .3, () => $"went {(foe.Pos - was).Length():0.0}"); await Try_("second player 1", Godot.Key.Kp1, .1, () => $"{foe.Now}"); me.Meter = 300; await Sleep(.6); for (int i = 0; i < 8 && me.Run is null; i++) await Try_("1", Godot.Key.Key1, .1, () => $"{me.Now} {me.Run?.What.Name}"); foreach (var l in log) GD.Print("[menu] key " + l);
         await Shot("menu-playing"); Tap(Godot.Key.Escape); await Wait(.4); await Shot("menu-pause"); GD.Print($"[menu] pause: {m.Paused}, page {Menu.Page}"); Menu.Press("Options"); await Wait(.3); await Shot("menu-pause-options"); Menu.Press("Back"); await Wait(.2); Menu.Press("Go on"); await Wait(.3); GD.Print($"[menu] goes on: {!m.Paused}"); m.B.Rules.Health = 1; for (int i = 0; i < 2600 && m.Bout.Phase != Phase.Over; i++) { if (i % 20 == 0) { me.Wish = default; Tap(Godot.Key.I); Tap(Godot.Key.I, false); Tap(Godot.Key.J); Tap(Godot.Key.J, false); if (m.Bout.Phase == Phase.Fight) m.B.Rules.Health = Math.Min(m.B.Rules.Health, 1); } await Frame(); } if (m.Bout.Phase == Phase.Over) { Done(); await Wait(.5); await Shot("menu-after"); GD.Print($"[menu] over, page {Menu.Page}, {m.A.Rules.Won}:{m.B.Rules.Won}"); Menu.Press("Choose others"); await Wait(1.2); GD.Print($"[menu] back at {Menu.Page}, fight gone {Match is null}"); await Shot("menu-back"); }
+    }
+    /// <summary>Every class in all that it can wear, tier by tier. `--try=wardrobe [--a=Rogue,Druid] [--sex=Female]`.</summary>
+    async Task TryWardrobe()
+    {
+        await Fade(0, .01f); note.Text = ""; foreach (string c in Main.Value("--a")?.Split(',') ?? Kit.Classes) { Menu.Clothes(c, Main.Value("--sex") ?? "Male"); await Wait(.5); int still = await Menu.Still(); if (still > 0) GD.PrintErr($"[wardrobe] {c}: {still} do not follow their bones"); await Shot($"wardrobe-{c}"); }
     }
     /// <summary>All bosses side by side, act by act, and whether anything is missing on them. `--try=bosses`.</summary>
     async Task TryBosses()

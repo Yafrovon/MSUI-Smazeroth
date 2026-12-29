@@ -7,7 +7,7 @@ static class ArenaGear
 {
     // Weapons and shields summoned by the choreographed moves, plus the starting bags.
     static readonly int[] props = [13505, 17066, 17075, 17104, 17193, 18822, 18825, 18869, 19321, 19323, 19364,
-                                   21401, 22691, 22802, 22813, 22815, 23043, 3928, 6149, 21877];
+                                   21401, 22691, 22802, 22813, 22815, 23043, 3928, 6149, 21877, 34334, 32837, 28772, 18816];
     public static void Write(MpqMount client, string work) => Write(client, work, Calling.Begins.Values.SelectMany(ids => ids).Concat(props), "game/arena-items.json", "game/helmets.json", "recipes/gear.json");
     /// <summary>The sets of the campaign, in files of their own, so that they can lie beside whatever is there already.</summary>
     public static void Campaign(MpqMount client, string work) => Write(client, work, Legends.Duel.Wardrobe.Everything, "game/campaign-items.json", "game/campaign-helmets.json", "recipes/campaign/gear.json", Legends.Duel.Bosses.All.Select(b => b.Look));

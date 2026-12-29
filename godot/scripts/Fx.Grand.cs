@@ -53,6 +53,7 @@ public static partial class Fx
     public static void Show(Doer me, Skill s, Being? on, Vector3 tip)
     {
         var there = on is not null && GodotObject.IsInstanceValid(on) ? on.Chest : me.Chest + me.Ahead * 1.7f; float R = s.Radius; var hit = Node(there, me.Yaw); Vector3 up = Vector3.Up, ahead = Vector3.Forward;
+        if (Four(me, s, on, there, hit, tip)) return;
         switch (s.Name)
         {
             // ── mage ──
@@ -132,7 +133,7 @@ public static partial class Fx
             default: Motes(n, p, .5f, 4, 1.1f, 3, .16f, matter == 5 ? 5 : 4, 0, .1f); break;
         }
     }
-    static (VfxPalette, VfxPalette) Rush(Doer me) => me.Class switch { "Paladin" => (Justice, Justice), "Shaman" => (Spirit, Spirit), _ => (Gold, Ember_) };
+    static (VfxPalette, VfxPalette) Rush(Doer me) => me.Class switch { "Paladin" => (Justice, Justice), "Shaman" => (Spirit, Spirit), "Warlock" => (Fel, Wraith), "Druid" => (Amber, Leaf), "Rogue" => (Wraith, Smoke), _ => (Gold, Ember_) };
     /// <summary>A charge has met its man.</summary>
     public static void Rammed(Doer me, Vector3 there) { var (Gold, Ember_) = Rush(me); var n = Node(there, me.Yaw); Star(n, Gold, default, 5); Dome(n, Gold, 2.4f, 0, .34f, 1.5f, from: .1f); Streaks(n, Gold, default, Vector3.Forward, 70, 50, 20, .9f); var g = Node(me.GlobalPosition, me.Yaw); Floor(g, 0, Ember_, 4, 0, .5f, 1.6f); Mist(g, new(.60f, .42f, .32f, .40f), Vector3.Up * .2f, Vector3.Up, 80, 20, 6, 1.5f, .8f, ring: .8f); FxLights.Add(there, Gold.Mid, 3.4f, 7, .35f); Ripple(there, 3, .06f, .45f); }
     /// <summary>What a rush leaves behind while it lasts: lines of speed and earth.</summary>
@@ -151,6 +152,7 @@ public static partial class Fx
             case "Holy Fire": Phoenix(g); Star(n, Dawn, default, 5.4f); Dome(n, Dawn, r * 1.2f, 0, .5f, 1.1f); Floor(g, 0, Dawn, r * 1.9f, 0, .65f, 1.5f); Floor(g, 3, Dawn, r * 1.1f, .02f, 3.0f, 1.7f); for (int i = 0; i < 8; i++) { float a = i * Mathf.Tau / 8; Fires(g, Flame_, new Vector3(Mathf.Cos(a), .1f, Mathf.Sin(a)) * r * .6f, .2f, 5, 1.1f, 7, .7f, .03f * i, .8f); } Feathers(g, Flame_, r * .5f, 14, 3.2f, 1.9f, .4f); Streaks(n, Light, default, up, 120, 50, 18, .9f, .45f, 8); FxLights.Add(at, Dawn.Mid, 4.6f, r * 3, .6f); break;
             case "Hammer of Wrath": Star(n, Crimson, default, 6.5f); Dome(n, Crimson, 2.8f, 0, .45f, 1.4f, from: .1f); Floor(g, 0, Crimson, 5, 0, .7f, 1.6f); Floor(g, 3, Crimson, 2.8f, .03f, 2.2f, 1.7f); for (int i = 0; i < 7; i++) if (Relic(Maul, Crimson, .85f, out var bit, 1.8f) is { } b_) { var fly = new Vector3(GD.Randf() - .5f, .55f + GD.Randf() * .6f, GD.Randf() - .5f).Normalized() * (5 + GD.Randf() * 4); float turn_ = 12 + GD.Randf() * 14; var axis = new Vector3(GD.Randf() - .5f, GD.Randf() - .5f, GD.Randf() - .5f).Normalized(); n.Add(b_, 0, .85f, null, (x, t) => { float q = t * .85f; x.Node.Position = fly * q + Vector3.Down * 7 * q * q; x.Node.Basis = new Basis(axis, q * turn_); bit.Set(.2f + .8f * t); }); } Streaks(n, Crimson, default, up, 150, 70, 22, 1.1f, .45f, 8); Shards(n, Gold, default, up, 130, 36, 12, .26f, .8f); FxLights.Add(at, Crimson.Mid, 4.6f, 10, .55f); break;
             case "Mind Flay": Star(n, Wraith, default, 3.4f); Dome(n, Wraith, 1.6f, 0, .4f, 1.1f, from: .1f); Lay(g, 3, Wraith, 1.9f, 0, 1.3f, 1.0f); Face(n, Wraith, default, 1.7f, GD.Randf() * 360, 0, .42f, 1.1f, arc: 250); Mist(n, new(.12f, .02f, .20f, .55f), default, up, 120, 8, 3, 1.1f, .7f); FxLights.Add(at, Wraith.Mid, 2.6f, 6, .35f); break;
+            default: Landed(spell, at, n, g, r); break;
             case "Arcane Missiles": Star(n, Pink, default, 5); Dome(n, Pink, 1.9f, 0, .42f, 1.7f); Dome(n, Violet, 1.3f, .05f, .4f, 1.3f); Floor(g, 0, Pink, 3, 0, .5f, 1.6f); Floor(g, 1, Pink, 1.8f, 0, .9f, 1.3f); Streaks(n, Pink, default, up, 130, 46, 16, .8f, .4f, 3); Shards(n, Pink, default, up, 130, 22, 8, .22f, .6f, 4); Motes(g, Pink, 1.2f, 26, 1.4f, 2.6f, .15f); FxLights.Add(at, Pink.Mid, 3.6f, 8, .45f); break;
         }
     }

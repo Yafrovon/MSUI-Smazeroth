@@ -15,7 +15,7 @@ public static class Slots
     public static float Share(int kind) => kind switch { 1 or 5 or 20 or 7 or 17 => .44f, 3 or 10 or 6 or 8 or 12 => .33f, 15 or 25 or 26 or 28 => .15f, _ => .25f };
 }
 
-/// <summary>The five classes: what they begin with, what they may wear and which stat their blows come from.</summary>
+/// <summary>The classes: what they begin with, what they may wear and which stat their blows come from.</summary>
 public sealed record Calling(string Name, float Str, float Agi, float Sta, float Int, float Spi, float Health, bool Rage, bool Caster, int Armor, int[] Weapons, bool Shields, int Bit)
 {
     /// <summary>Whoever fights close has to leave the enemy whenever the floor burns. What they lose by that they get back with harder blows.</summary>
@@ -28,18 +28,23 @@ public sealed record Calling(string Name, float Str, float Agi, float Sta, float
         new Calling("Mage", 30, 35, 45, 125, 120, 2740, false, true, 1, [7, 10, 15, 19], false, 128),
         new Calling("Shaman", 95, 60, 95, 90, 100, 2400, false, false, 3, [0, 1, 4, 5, 10, 13, 15], true, 64) { Blows = 1.3f },
         new Calling("Priest", 35, 40, 50, 120, 130, 2700, false, true, 1, [4, 10, 15, 19], false, 16),
+        new Calling("Rogue", 90, 130, 85, 30, 40, 2350, false, false, 2, [4, 7, 13, 15], false, 8),
+        new Calling("Hunter", 60, 130, 85, 60, 60, 2500, false, true, 3, [0, 1, 6, 7, 8, 10, 13, 15], false, 4),
+        new Calling("Warlock", 35, 40, 65, 120, 115, 2720, false, true, 1, [7, 10, 15, 19], false, 256),
+        new Calling("Druid", 85, 85, 90, 85, 95, 2420, false, false, 2, [4, 5, 10, 13, 15], false, 1024),
     }.ToDictionary(c => c.Name);
     /// <summary>What each class has on when it steps through the portal: the first dungeon set of WoW without its last pieces, and an honest weapon. The Paladin comes in the armour of a Field Marshal with the Grand Marshal's Battle Hammer. The second weapon lies in the bags.</summary>
     public static readonly Dictionary<string, int[]> Begins = new()
     {
         ["Warrior"] = [16730, 16731, 16732, 16733, 16734, 16735, 16736, 16737, 18348, 12602, 17076], ["Paladin"] = [16473, 16474, 16475, 16476, 16472, 16469, 16470, 16471, 18867, 20666, 12602], ["Mage"] = [16682, 16683, 16684, 16685, 16687, 16688, 16689, 18842],
         ["Shaman"] = [16666, 16667, 16668, 16669, 16670, 16671, 16672, 16673, 19104, 12602, 18531], ["Priest"] = [16690, 16691, 16692, 16694, 16695, 16696, 16697, 22335],
+        ["Rogue"] = [16707, 16708, 16721, 16713, 16709, 16711, 16710, 16712, 13368, 13218], ["Hunter"] = [16677, 16679, 16674, 16680, 16678, 16675, 16681, 16676, 18680], ["Warlock"] = [16698, 16701, 16700, 16702, 16699, 16704, 16703, 16705, 13372], ["Druid"] = [16720, 16718, 16706, 16716, 16719, 16715, 16714, 16717, 13161],
     };
     /// <summary>Who may be what, as in WoW. The first is who stands there when the class is chosen.</summary>
-    public static readonly Dictionary<string, string[]> Peoples = new() { ["Warrior"] = ["Human", "Orc", "Dwarf", "Night Elf", "Undead", "Tauren", "Gnome", "Troll", "Draenei"], ["Paladin"] = ["Human", "Dwarf", "Draenei", "Blood Elf"], ["Mage"] = ["Blood Elf", "Human", "Gnome", "Undead", "Troll", "Draenei"], ["Shaman"] = ["Orc", "Tauren", "Troll", "Draenei"], ["Priest"] = ["Undead", "Human", "Dwarf", "Night Elf", "Troll", "Draenei", "Blood Elf"] };
+    public static readonly Dictionary<string, string[]> Peoples = new() { ["Warrior"] = ["Human", "Orc", "Dwarf", "Night Elf", "Undead", "Tauren", "Gnome", "Troll", "Draenei"], ["Paladin"] = ["Human", "Dwarf", "Draenei", "Blood Elf"], ["Mage"] = ["Blood Elf", "Human", "Gnome", "Undead", "Troll", "Draenei"], ["Shaman"] = ["Orc", "Tauren", "Troll", "Draenei"], ["Priest"] = ["Undead", "Human", "Dwarf", "Night Elf", "Troll", "Draenei", "Blood Elf"], ["Rogue"] = ["Undead", "Human", "Orc", "Dwarf", "Night Elf", "Gnome", "Troll", "Blood Elf"], ["Hunter"] = ["Night Elf", "Orc", "Dwarf", "Tauren", "Troll", "Draenei", "Blood Elf"], ["Warlock"] = ["Orc", "Human", "Undead", "Gnome", "Blood Elf"], ["Druid"] = ["Tauren", "Night Elf"] };
     public static Life New(string cls, string name, string? race = null, string sex = "Male", int[]? look = null)
     {
-        var l = new Life { Class = cls, Name = name, Race = race ?? Peoples[cls][0], Sex = sex, Look = look ?? [1, 1, 1, 1, 1] }; foreach (int id in Begins[cls]) { var b = Goods.All[id]; var i = new Item { Id = id, Stats = new(b.stats), New = false }; var s = Slots.Of(b.slot); if (l.Worn.ContainsKey(s)) l.Gear.Add(i); else l.Worn[s] = i; }
+        var l = new Life { Class = cls, Name = name, Race = race ?? Peoples[cls][0], Sex = sex, Look = look ?? [1, 1, 1, 1, 1] }; foreach (int id in Begins[cls]) { var b = Goods.All[id]; var i = new Item { Id = id, Stats = new(b.stats), New = false }; var s = Slots.Of(b.slot); if (cls == "Rogue" && s == Slot.Main && l.Worn.ContainsKey(s)) s = Slot.Off; if (l.Worn.ContainsKey(s)) l.Gear.Add(i); else l.Worn[s] = i; }
         if (cls is "Paladin" or "Shaman" && l.Worn[Slot.Main].Base.TwoHanded && l.Worn.Remove(Slot.Off, out var shield)) l.Gear.Add(shield); l.Add(3928, 40); if (!All[cls].Rage) l.Add(6149, 40); l.Add(21877, 12); return l;
     }
     public bool Wears(Base b) => b.Gear && (b.classes <= 0 || (b.classes & Bit) != 0) && (b.Weapon ? Weapons.Contains(b.sub) : b.slot is 2 or 11 or 12 or 16 or 23 || (b.sub == 6 ? Shields : b.sub is >= 1 and <= 4 && b.sub <= Armor)) && !(b.Weapon && Slots.Of(b.slot) == Slot.Ranged && b.sub != 19) && Slots.Of(b.slot) != Slot.Ranged;

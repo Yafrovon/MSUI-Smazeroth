@@ -44,6 +44,8 @@ public sealed partial class Moment(string cls, string name, float time, string c
     public void Slowly(float time, float pace = .22f) { if (ring is not null) return; slowLeft = time; Slow = pace; }
     public void Say(string what, float louder = 0) { string who = $"voice/{Who.Race}-{Who.Sex}/".ToLowerInvariant().Replace(' ', '-'); /* Not every people has a great shout. */ Sounds.Play(Sounds.Has(who + what) ? who + what : who + "attack", Body, louder); } public void Sound(string key, float louder = 0) => Sounds.Play(key, Body, louder);
     public void Bare(bool on = true) { if (by is { } b) { if (!loosed) b.Bare(on); return; } foreach (int k in new[] { 1, 0, 2 }) if (Me.Socket(k) is { } s) s.Visible = !on; }
+    /// <summary>For a while somebody else stands where the hero stood. In a fight they are back at once when it is broken off.</summary>
+    public void Hide(float from, float to) { While(from, to, _ => { if (by is { } b) { if (!loosed) b.Hide_(.09f); } else Me.Visible = false; }); On(to, () => { if (by is null) Me.Visible = true; }); }
     static float Num(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
     void Read()
     {

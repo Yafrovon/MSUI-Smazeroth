@@ -22,7 +22,7 @@ public static partial class Fx
         }
         public override void _Ready()
         {
-            static Vector3 V(Color c) => new(c.R, c.G, c.B); m = new() { Shader = shader ??= GD.Load<Shader>("res://shaders/dark_limb.gdshader") }; m.SetShaderParameter("hot", V(p.Hot)); m.SetShaderParameter("mid", V(p.Mid)); m.SetShaderParameter("cool", V(p.Cool)); m.SetShaderParameter("energy", energy); m.SetShaderParameter("kind", kind); m.SetShaderParameter("nail", Nail ? 1f : 0f); m.SetShaderParameter("ground", ground); m.SetShaderParameter("fray", Fray);
+            static Vector3 V(Color c) => new(c.R, c.G, c.B); m = new() { Shader = shader ??= GD.Load<Shader>("res://shaders/dark_limb.gdshader") }; m.SetShaderParameter("hot", V(p.Hot)); m.SetShaderParameter("mid", V(p.Mid)); m.SetShaderParameter("cool", V(p.Cool)); m.SetShaderParameter("energy", energy); m.SetShaderParameter("kind", kind); if (Hided(p) is { } hide) m.SetShaderParameter("hide", V(hide)); m.SetShaderParameter("nail", Nail ? 1f : 0f); m.SetShaderParameter("ground", ground); m.SetShaderParameter("fray", Fray);
             Mesh = tube ??= Tube(); MaterialOverride = m; CastShadow = ShadowCastingSetting.Off; PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; CustomAabb = new(-Vector3.One * 900, Vector3.One * 1800); GlobalTransform = Transform3D.Identity; Draw();
         }
         public override void _Process(double delta)
@@ -36,6 +36,8 @@ public static partial class Fx
             m.SetShaderParameter("pts", line); m.SetShaderParameter("belly", under); m.SetShaderParameter("size", wide); m.SetShaderParameter("age", age); m.SetShaderParameter("long_", Math.Max(.05f, far)); if (Gone is not null) m.SetShaderParameter("gone", Math.Clamp(Gone(age), 0, 1.01f));
         }
     }
+    /// <summary>Roots have bark and snakes have scales. What is made of shadow has neither.</summary>
+    static Color? Hided(VfxPalette p) => p == Bark ? new(.25f, .165f, .085f) : p == Venom ? new(.13f, .24f, .05f) : p == Leaf ? new(.09f, .22f, .08f) : p == Fel ? new(.10f, .16f, .05f) : null;
     /// <summary>The same place on the floor, which is nowhere quite level.</summary>
     static Vector3 Grounded(Vector3 at) => Game.It.Floor(at + Vector3.Up * 1.4f, 2.8f) is { } y ? at with { Y = y } : at;
     static Vector2 Tapered(float t, float thick) { float r = thick * (.04f + .96f * MathF.Pow(1 - t, .72f)) * (1 + .45f * MathF.Pow(Math.Max(0, 1 - t * 5), 2)); return new(r, r); }

@@ -19,6 +19,7 @@ uniform float age = 0.0;
 uniform float gone = 0.0;   // 0 whole, 1 dissolved
 uniform float fray = 9.0;   // from here on it comes apart towards its end
 uniform float ground = -999.0;
+uniform vec3 hide = vec3(-1.0); // a skin of another colour: bark, scales. Such a limb has no suckers
 uniform float long_ = 3.0;  // yards from one end to the other
 varying vec3 wpos;
 varying vec3 wnormal;
@@ -48,7 +49,10 @@ void fragment() {
         vec3 bent = vec3(fx_noise3(vec3(along * 13.0, lie.x * 9.0, 2.0)), fx_noise3(vec3(along * 13.0, lie.x * 9.0, 8.0)), fx_noise3(vec3(along * 13.0, lie.x * 9.0, 14.0))) - 0.5; n = normalize(n + bent * 0.42);
         vec3 light = wow_diffuse * max(dot(n, wow_sun), 0.0) + wow_ambient * mix(0.45, 1.0, n.y * 0.5 + 0.5) + min(fx_lighting(wpos, n) * 0.55, vec3(0.8)); light = min(light, vec3(1.5));
         float blot = smoothstep(0.42, 0.62, fx_noise3(vec3(lie.x * 3.0, along * 3.2, 21.0))); vec3 skin = mix(vec3(0.050, 0.014, 0.080), vec3(0.135, 0.045, 0.20), grain) * (0.55 + 0.9 * fine); skin = mix(skin, vec3(0.16, 0.03, 0.15) * (0.6 + 0.8 * fine), blot * 0.7); float shine = 0.0; vec3 lit = vec3(0.0);
-        if (kind == 0) {
+        if (kind == 0 && hide.r >= 0.0) {
+            // Bark or scales: long furrows, or rows that lie over each other, and a pale belly.
+            float under = smoothstep(0.50, 0.25, round_), furrow = fx_noise3(vec3(lie.x * 15.0, along * 1.6, 3.0)); vec2 q = vec2(lie.x * 9.0, along / max(wide, .04) * 1.3); q.x += mod(floor(q.y), 2.0) * .5; float plate = length(fract(q) - vec2(.5, .15)); skin = hide * mix(.35 + 1.3 * furrow, .45 + .95 * smoothstep(.75, .25, plate), step(hide.r, hide.g)) * (.7 + .6 * fine); skin = mix(skin, hide * 1.7 + .06, under * .6 * step(hide.r, hide.g)); lit += mix(mid, hot, .3) * smoothstep(.72, .92, furrow) * .5;
+        } else if (kind == 0) {
             float under = smoothstep(0.52, 0.30, round_); skin = mix(skin, mix(vec3(0.20, 0.07, 0.20), vec3(0.32, 0.13, 0.28), fine), under);
             // Two rows of suckers, each a raised ring with light in its throat.
             float step_ = max(wide * 0.95, 0.05), a = along / step_ + (lie.x > 0.0 ? 0.5 : 0.0); vec2 q = vec2((round_ - 0.17) * 3.1416 * wide, (fract(a) - 0.5) * step_) / (step_ * 0.42); float r = length(q);

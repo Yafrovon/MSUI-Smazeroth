@@ -40,7 +40,7 @@ public sealed partial class Bout
             case Way.Fall: { var at = v.Pos; if (d.Length() > a.Reach) at = by.Pos + Vector2.Normalize(d) * a.Reach; var x = new Drop { By = by, What = a, At = at, Left = a.Delay, Id = ++ids }; Drops.Add(x); Tell(What.Drops, by, a, at: at, id: x.Id); break; }
             case Way.Slip:
             {
-                var was = by.Pos; var w = by.Wish; var way = w.LengthSquared() > .04f ? Vector2.Normalize(w) : Vector2.Normalize(d); float go = a.Reach; if (Vector2.Dot(way, Vector2.Normalize(d)) > .75f && d.Length() < a.Reach + 2) { way = Vector2.Normalize(d); go = v.Boss is null ? d.Length() + 1.6f : MathF.Max(0, far - 1.1f); } by.Pos = Stage.Keep(by.Pos + way * go, .3f); var to = v.Pos - by.Pos; by.Yaw = MathF.Atan2(to.X, to.Y); by.Touched = true; Tell(What.Slips, by, a, at: was); break;
+                var was = by.Pos; var w = by.Wish; var way = w.LengthSquared() > .04f ? Vector2.Normalize(w) : Vector2.Normalize(a.Back ? -d : d); float go = a.Reach; if (Vector2.Dot(way, Vector2.Normalize(d)) > .75f && d.Length() < a.Reach + 2) { way = Vector2.Normalize(d); go = v.Boss is null ? d.Length() + 1.6f : MathF.Max(0, far - 1.1f); } by.Pos = Stage.Keep(by.Pos + way * go, .3f); var to = v.Pos - by.Pos; by.Yaw = MathF.Atan2(to.X, to.Y); by.Touched = true; Tell(What.Slips, by, a, at: was); break;
             }
         }
     }

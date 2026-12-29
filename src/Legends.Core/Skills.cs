@@ -112,9 +112,40 @@ public static class Skills
         new("Smite", Form.Strike, School.Holy, 46, .5f, 2.4f, 32, 0, .10f, .26f, Throw, "Light falls out of the sky on one enemy.") { Heavy = true },
         new("Power Infusion", Form.Self, School.Holy, 20, 60, 0, 0, 0, .06f, .18f, Raise, "Cast, strike and run a quarter faster for 14 seconds.") { Lasts = 14, Mark = "haste", Amount = .25f },
     ];
-    static readonly Dictionary<string, Skill[]> all = new() { ["Warrior"] = Warrior, ["Paladin"] = Paladin, ["Mage"] = Mage, ["Shaman"] = Shaman, ["Priest"] = Priest };
+    // The four that only fight in the arena. How hard and how far is in `Duel.Kit`; here is what they are made of.
+    static Skill New(string name, School school, string text, bool smash = false) => new(name, Form.Strike, school, 30, 5, 2, 20, 4, .12f, .28f, Throw, text) { Heavy = true, Smash = smash };
+    public static readonly Skill[] Rogue =
+    [
+        New("Sinister Strike", School.Steel, "One cut across, one back."), New("Gouge", School.Steel, "From below, under the chin."), New("Blade Flurry", School.Steel, "Both blades all around."), New("Eviscerate", School.Steel, "Everything that was saved up, in one blow."), New("Ambush", School.Shadow, "Out of the shadow, straight in."), New("Kidney Shot", School.Steel, "Where it hurts. Nobody moves after it."), New("Deadly Throw", School.Steel, "A dagger that finds its way."), New("Shadowstep", School.Shadow, "At once behind the opponent."),
+        New("Mutilate", School.Nature, "Both daggers, poisoned, three times."), New("Backstab", School.Steel, "Down into whoever hangs in the air."), New("Slice and Dice", School.Steel, "Round and round and round."), New("Cheap Shot", School.Shadow, "Short, low and unfair."), New("Envenom", School.Nature, "All the poison at once."), New("Riposte", School.Steel, "A long thrust."), New("Rupture", School.Steel, "A low cut that opens."), New("Ghostly Strike", School.Shadow, "Out of the air, half a ghost."),
+    ];
+    public static readonly Skill[] Hunter =
+    [
+        New("Arcane Shot", School.Arcane, "An arrow of light."), New("Raptor Strike", School.Nature, "Claws from below."), New("Explosive Trap", School.Fire, "It lies at your own feet, and it goes off.", true), New("Aimed Shot", School.Steel, "Drawn as far as the bow goes."), New("Kill Command", School.Nature, "The bear strikes for you."), New("Freezing Trap", School.Frost, "Whoever steps in it stays."), New("Serpent Sting", School.Nature, "A snake that flies."), New("Disengage", School.Steel, "Away, before it gets close."),
+        New("Multi-Shot", School.Steel, "Three arrows at once."), New("Volley", School.Steel, "A dozen from above."), New("Immolation Trap", School.Fire, "Fire that jumps out of the ground.", true), New("Wing Clip", School.Steel, "A quick cut at the legs."), New("Bestial Wrath", School.Nature, "A boar runs them down."), New("Mongoose Bite", School.Nature, "Quick as the mongoose."), New("Scatter Shot", School.Steel, "Close, wide and loud."), New("Steady Shot", School.Steel, "Out of the air."),
+    ];
+    public static readonly Skill[] Warlock =
+    [
+        New("Shadow Bolt", School.Shadow, "The oldest answer."), New("Shadowburn", School.Shadow, "Fire that is dark, from below."), New("Hellfire", School.Fire, "It burns everybody, and you do not mind.", true), New("Soul Fire", School.Fire, "A soul, set on fire and thrown."), New("Shadowfury", School.Shadow, "The ground bursts under them.", true), New("Howl of Terror", School.Shadow, "They run."), New("Death Coil", School.Shadow, "A skull that bites."), New("Summon Felsteed", School.Fire, "You ride them down."),
+        New("Incinerate", School.Fire, "Two bolts of fire."), New("Rain of Fire", School.Fire, "Out of the sky.", true), New("Seed of Corruption", School.Shadow, "It grows, and then it bursts.", true), New("Searing Pain", School.Fire, "Quick and hot."), New("Conflagrate", School.Fire, "What burns blows up."), New("Drain Life", School.Shadow, "Theirs becomes yours."), New("Curse of Agony", School.Shadow, "A word that hurts, low over the ground."), New("Immolate", School.Fire, "Fire from above."),
+    ];
+    public static readonly Skill[] Druid =
+    [
+        New("Mangle", School.Nature, "The paw of the cat, twice."), New("Maul", School.Nature, "The paw of the bear, from below."), New("Hurricane", School.Nature, "Wind and leaves all around.", true), New("Starfire", School.Arcane, "A star falls."), New("Swipe", School.Nature, "The bear strikes at everything before it.", true), New("Entangling Roots", School.Nature, "The ground takes hold of them."), New("Wrath", School.Nature, "A green bolt."), New("Feral Charge", School.Nature, "As a bear, straight at them."),
+        New("Rake", School.Nature, "Claws, claws, claws."), New("Moonfire", School.Arcane, "Moonlight that presses down."), New("Barkskin", School.Nature, "Bark grows, and it has thorns.", true), New("Bash", School.Nature, "One slap. Nobody moves after it."), New("Ferocious Bite", School.Nature, "The cat bites."), New("Pounce", School.Nature, "A leap out of the grass."), New("Cyclone", School.Nature, "The wind takes their feet away."), New("Shred", School.Nature, "Claws out of the air."),
+    ];
+    // What the longer strings of the five older classes end in.
+    static readonly Dictionary<string, Skill[]> longer = new()
+    {
+        ["Warrior"] = [New("Heroic Throw", School.Steel, "The axe flies."), New("Victory Rush", School.Steel, "Down out of the air."), New("Devastate", School.Steel, "A long thrust.")],
+        ["Paladin"] = [New("Repentance", School.Holy, "They kneel for a moment."), New("Seal of the Crusader", School.Holy, "Down out of the air."), New("Seal of Justice", School.Holy, "A low cut that takes the feet away.")],
+        ["Shaman"] = [New("Rockbiter Weapon", School.Nature, "Stone on the weapon.", true), New("Stoneclaw Totem", School.Nature, "Claws of stone."), New("Flametongue Weapon", School.Fire, "Fire on the weapon."), New("Frostbrand Weapon", School.Frost, "Ice on the weapon.")],
+        ["Priest"] = [New("Circle of Healing", School.Holy, "Light goes round."), New("Starshards", School.Arcane, "Two splinters of a star."), New("Shadowfiend", School.Shadow, "Something comes out of the shadow."), New("Devouring Plague", School.Shadow, "It eats."), New("Chastise", School.Holy, "Down with them.")],
+        ["Mage"] = [New("Blast Wave", School.Fire, "Fire in a ring.", true), New("Scorch", School.Fire, "Quick and hot."), New("Ice Lance", School.Frost, "Thin, cold and fast.")],
+    };
+    static readonly Dictionary<string, Skill[]> all = new() { ["Rogue"] = Rogue, ["Hunter"] = Hunter, ["Warlock"] = Warlock, ["Druid"] = Druid, ["Warrior"] = Warrior, ["Paladin"] = Paladin, ["Mage"] = Mage, ["Shaman"] = Shaman, ["Priest"] = Priest };
     public static Skill[] Of(string hero) => all[hero]; /// <summary>A skill of a class. A boss has none of its own.</summary>
-    public static Skill? Find(string hero, string name) => all.TryGetValue(hero, out var l) ? l.FirstOrDefault(s => s.Name == name) : null;
+    public static Skill? Find(string hero, string name) => all.TryGetValue(hero, out var l) ? l.FirstOrDefault(s => s.Name == name) ?? longer.GetValueOrDefault(hero)?.FirstOrDefault(s => s.Name == name) : null;
 }
 
 /// <summary>One step of the ordinary attack. `Lift` throws light enemies into the air, `Hits` strikes several times, `Slam` comes down from a jump.</summary>
@@ -128,7 +159,7 @@ public sealed record Step(float Power, float Lead, float Rest, float Range, floa
 /// </summary>
 public static class Combos
 {
-    static readonly string[] A = ["Attack1H", "AttackUnarmed"], B = ["Attack1HPierce", "Attack1H"], C = ["Special1H", "Attack1H"], D = ["Attack2H", "Attack1H"], E = ["Attack2HL", "Attack2H", "Attack1H"], F = ["Special2H", "Attack2H"], Spin = ["Whirlwind", "Attack2H"], Bolt = ["SpellCastDirected", "Attack1H"], Wide = ["SpellCastOmni", "SpellCastDirected"], Kick = ["Kick", "ShieldBash", "Attack1H"], Bash = ["ShieldBash", "Attack1H"], Fist = ["AttackUnarmed", "Attack1H"], Off = ["AttackOff", "AttackUnarmed", "Attack1H"];
+    static readonly string[] A = ["Attack1H", "AttackUnarmed"], B = ["Attack1HPierce", "Attack1H"], C = ["Special1H", "Attack1H"], D = ["Attack2H", "Attack1H"], E = ["Attack2HL", "Attack2H", "Attack1H"], F = ["Special2H", "Attack2H"], Spin = ["Whirlwind", "Attack2H"], Bolt = ["SpellCastDirected", "Attack1H"], Wide = ["SpellCastOmni", "SpellCastDirected"], Kick = ["Kick", "ShieldBash", "Attack1H"], Bash = ["ShieldBash", "Attack1H"], Fist = ["AttackUnarmed", "Attack1H"], Off = ["AttackOff", "AttackUnarmed", "Attack1H"], Stab = ["Attack1HPierce", "Attack1H"], OffStab = ["AttackOffPierce", "AttackOff", "Attack1H"], Twice = ["Mutilate", "Special1H", "Attack1H"], Shoot = ["AttackBow", "AttackThrown", "SpellCastDirected"];
     /// <summary>What the strings are called when they are shown. The same way has the same name with every weapon.</summary>
     static readonly string[] ways = ["L", "LL", "LLL", "H", "HH", "LH", "LLH", "LLLH", "aL", "aLL", "aLLL", "aH", "LLS"];
     static Dictionary<string, Step> Named(string[] names, Dictionary<string, Step> s) { foreach (var k in s.Keys.ToArray()) s[k] = s[k] with { Name = names[Array.IndexOf(ways, k)] }; return s; }
@@ -161,6 +192,19 @@ public static class Combos
     {
         ["L"] = new(.62f, .08f, .13f, 2.9f, 110, Fist, .8f), ["LL"] = new(.62f, .08f, .13f, 2.9f, 110, Off, .8f), ["LLL"] = new(.72f, .08f, .14f, 3, 110, Fist, .8f),         ["H"] = new(1.4f, .18f, .26f, 3.1f, 80, C, 1.8f, 2, true), ["HH"] = new(1.9f, .21f, .32f, 3.2f, 80, Kick, 1.4f, 5, true), ["LH"] = new(1.1f, .11f, .22f, 3, 100, Kick, .8f, 0, true) { Lift = .95f }, ["LLH"] = new(1.5f, .14f, .32f, 3.6f, 360, Spin, 0, 2, true, true), ["LLLH"] = new(2, .15f, .32f, 3.6f, 70, B, 5, 1, true),
         ["aL"] = new(.6f, .07f, .12f, 3, 130, Fist), ["aLL"] = new(.6f, .07f, .12f, 3, 130, Off), ["aLLL"] = new(.55f, .09f, .24f, 3.2f, 140, Kick, 0, 3, true) { Hits = 2 }, ["aH"] = new(1.7f, .09f, .32f, 4, 360, Kick, 0, 2, true, true) { Slam = true, Stun = .8f },
+    });
+    /// <summary>Two daggers: the quickest of all, and one hand after the other.</summary>
+    public static readonly Dictionary<string, Step> Daggers = Named(order, new()
+    {
+        ["L"] = new(.62f, .08f, .13f, 3.0f, 110, Stab, .8f), ["LL"] = new(.62f, .08f, .13f, 3.0f, 110, OffStab, .8f), ["LLL"] = new(.72f, .08f, .14f, 3.1f, 110, A, .8f),         ["H"] = new(1.4f, .18f, .26f, 3.3f, 80, C, 1.8f, 2, true), ["HH"] = new(1.9f, .21f, .32f, 3.3f, 80, Twice, 1.4f, 3, true), ["LH"] = new(1.1f, .11f, .22f, 3.1f, 100, Kick, .8f, 0, true) { Lift = .95f }, ["LLH"] = new(1.5f, .14f, .32f, 3.6f, 360, Spin, 0, 2, true, true), ["LLLH"] = new(2, .15f, .32f, 3.6f, 70, Twice, 5, 1, true),
+        ["aL"] = new(.6f, .07f, .12f, 3.1f, 130, A), ["aLL"] = new(.6f, .07f, .12f, 3.1f, 130, Off), ["aLLL"] = new(.8f, .09f, .24f, 3.3f, 140, Twice, 0, 3, true), ["aH"] = new(1.7f, .09f, .32f, 4, 360, C, 0, 2, true, true) { Slam = true, Stun = .8f },
+    });
+    static readonly string[] hunt = ["Arrow", "Second arrow", "Third arrow", "Kick", "Second kick", "Rising kick", "Burst", "Fan", "Air arrow", "Second air arrow", "Air volley", "Drop", "Wave"];
+    /// <summary>A bow. The heavy button kicks whoever comes too close.</summary>
+    public static readonly Dictionary<string, Step> Bow = Named(hunt, new()
+    {
+        ["L"] = new(.75f, .10f, .17f, 30, 0, Shoot, Bolts: 1), ["LL"] = new(.75f, .10f, .17f, 30, 0, Shoot, Bolts: 1), ["LLL"] = new(.8f, .11f, .18f, 30, 0, Shoot, Bolts: 1),         ["H"] = new(1.5f, .18f, .30f, 3.4f, 120, Kick, 1.2f, 5, true), ["HH"] = new(2, .22f, .38f, 3.6f, 120, Kick, 1.2f, 5, true), ["LH"] = new(1.3f, .13f, .28f, 3.6f, 120, Kick, 0, 0, true) { Lift = 1.1f }, ["LLH"] = new(2.1f, .16f, .40f, 5, 360, Wide, 0, 6, true, true), ["LLLH"] = new(.7f, .13f, .36f, 30, 0, Shoot, Bolts: 7, Spread: 14),
+        ["aL"] = new(.75f, .09f, .15f, 30, 0, Shoot, Bolts: 1), ["aLL"] = new(.75f, .09f, .15f, 30, 0, Shoot, Bolts: 1), ["aLLL"] = new(.7f, .11f, .26f, 30, 0, Shoot, Bolts: 4, Spread: 10), ["aH"] = new(2, .11f, .36f, 4.6f, 360, Kick, 0, 3, true, true) { Slam = true, Stun = 1 },
     });
     static readonly string[] magic = ["Bolt", "Second bolt", "Third bolt", "Staff blow", "Round blow", "Rising blow", "Burst", "Fan", "Air bolt", "Second air bolt", "Air volley", "Drop", "Wave"];
     /// <summary>Casters strike with bolts. The heavy button is for whoever comes too close.</summary>

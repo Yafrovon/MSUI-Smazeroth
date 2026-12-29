@@ -2,6 +2,10 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_always, fog_disabled, shadows_disabled;
 global uniform vec3 wow_sun;
+global uniform vec3 wow_ambient;
+global uniform vec3 wow_diffuse;
+#include "res://shaders/fx_light.gdshaderinc"
+uniform float flesh = 0.0;     // 1: a beast in its own hide, with only a seam of light around it
 uniform sampler2D skin : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform bool glows = false;   // a card of light in the model: black is nothing
 uniform vec3 body = vec3(0.6, 0.8, 1.0);
@@ -22,4 +26,5 @@ void fragment() {
     float gone = smoothstep(0.68, 1.0, progress), pattern = fbm(q * 2.2 + 9.0) * 1.15, life = smoothstep(gone - 0.13, gone + 0.03, pattern) * smoothstep(0.0, 0.06, progress) * (1.0 - smoothstep(0.94, 1.0, progress)), burn = life * (1.0 - life) * 4.0 * step(0.001, gone);
     float cover = (solid + 0.30 * f) * life * there; ALPHA = glows ? cover * 0.3 : cover;
     ALBEDO = (body * mix(0.18, 1.0, detail) * lit * 0.85) * cover + edge * energy * life * there * (f * 0.60 + vein * 0.22 + pow(detail, 3.0) * 0.38 + 0.04) + mix(edge, vec3(1.0), 0.4) * burn * energy * 0.5;
+    if (flesh > 0.0) { vec3 light = wow_diffuse * max(dot(n, wow_sun), 0.0) + wow_ambient * mix(0.6, 1.0, n.y * 0.5 + 0.5) + min(fx_lighting(wpos, n) * 0.5, vec3(0.8)); float whole = life * there; vec3 own = s.rgb * (glows ? vec3(0.45) : light * 1.65) + (glows ? 0.0 : 1.0) * edge * energy * (f * f * 0.55 + vein * 0.05) + mix(edge, vec3(1.0), 0.4) * burn * energy * 0.6; ALBEDO = mix(ALBEDO, own * whole, flesh); ALPHA = mix(ALPHA, glows ? whole * 0.2 : whole, flesh); }
 }

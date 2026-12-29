@@ -63,7 +63,9 @@ def main():
     bake("bodies", "_work/packs/heroes")
     pack("vanilla-creatures", "packs/mounts", "--displays", "14583,14573,14578,10670,18696,14347,14374,14331,17063,14339,4588,4589")
     pack("vanilla-creatures", "packs/spirits", "--displays", "5233,9562,16502,16503,16504,16505,16880,18088,18736,18812,18849,21026")
+    pack("vanilla-creatures", "packs/friends", "--displays", "5305,9492,20007,20964,14559,616,169,1912,14255,4162,4449,2346,2281,892,15374,1923,860,15364,1917,19585,21322,1229")
     bake("sounds", "data/sounds.json", "_work/sounds")
+    bake("sounds", "data/class-sounds.json", "_work/sounds/classes")
     for tool in ("icons", "effects", "arena"):
         run(sys.executable, "-X", "utf8", f"tools/{tool}.py")
     pack("vanilla-world", "world/nagrand", "--map", "PVPZone05", "--all")

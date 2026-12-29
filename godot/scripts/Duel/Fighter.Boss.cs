@@ -17,6 +17,8 @@ public sealed partial class Fighter
     {
         this.ring = ring; Rules = rules; Boss = boss; Life = Calling.New("Warrior", boss.Name); CollisionLayer = CollisionMask = 0; PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; voice = boss.Look.ToString(); Rig = Large(boss); AddChild(Rig); Tall = Rig.Tall; Wide = rules.Girth * 2; Rig.AddChild(shadow = Round.Shadow(boss.Fixed ? .1f : rules.Girth * 2.6f)); AddChild(Trail = new Trail(Rig)); Trail.Fit(1); AddChild(Sheath = new Sheath(Rig)); Callable.From(Sheath.Fit).CallDeferred(); shown = rules.Now; Keep(); Yaw = rules.Yaw;
     }
+    /// <summary>The same body once more, for what is torn out of somebody.</summary>
+    public CharacterInstance? Twin() { if (Boss is not { } b) return Cast.Hero(Life); if (Cast.Creature(b.Look, []) is not { } a) return null; a.Root.Scale *= b.Tall / Cast.Height(a); return a; }
     /// <summary>The client's body for a boss, brought to the height it has here.</summary>
     public static Rig Large(Boss boss)
     {

@@ -25,7 +25,7 @@ public static class Cast
         mounts = Open("mounts");
         string game = Main.Work + "game/";
         bool arena = File.Exists(game + "arena-items.json");
-        creatures = arena ? [Open("spirits")] : [Open("hellfire-creatures"), Open("hellfire-creatures-2")]; if (Directory.Exists(Main.Work + "packs/bosses")) creatures = [.. creatures, Open("bosses")];
+        creatures = arena ? [Open("spirits")] : [Open("hellfire-creatures"), Open("hellfire-creatures-2")]; foreach (string more in new[] { "bosses", "friends" }) if (Directory.Exists(Main.Work + "packs/" + more)) creatures = [.. creatures, Open(more)];
         gear = Need(PackGear.Open(Main.Work + (arena ? "packs/arena-gear" : "packs/hellfire-gear"), out var e1), e1);
         looks = Need(PackAppearance.Open(Main.Work + "packs/heroes", out var e2), e2);
         if (File.Exists(game + "creation.json")) looks.LoadCreationOptions(game + "creation.json");
@@ -65,7 +65,7 @@ public static class Cast
     static PackCharacter Body(RegionPack pack, string id) { if (bodies.TryGetValue(id, out var b)) return b; return bodies[id] = PackCharacter.FromPack(pack, Need(pack.Find(id), "There is no " + id)); }
     public static PackAppearance Looks => looks;
     /// <summary>What of the hero's gear can be seen. Rings and the like have no look.</summary>
-    public static string[] Worn(Life l) => [.. l.Worn.Where(w => w.Key is not (Slot.Ranged or Slot.Neck or Slot.Ring or Slot.Ring2 or Slot.Trinket or Slot.Trinket2)).Select(w => "item-" + w.Value.Id).Where(Items.ContainsKey)];
+    public static string[] Worn(Life l) => [.. l.Worn.Where(w => (w.Key != Slot.Ranged || w.Value.Base.slot == 15) && w.Key is not (Slot.Neck or Slot.Ring or Slot.Ring2 or Slot.Trinket or Slot.Trinket2)).Select(w => "item-" + w.Value.Id).Where(Items.ContainsKey)];
     static string Seen(string race) => race == "Undead" ? "Scourge" : race;
     /// <summary>The look as it can really be made for these people.</summary>
     public static AppearanceReference Reference(Life l) { AppearanceReference Ask(string race) => looks.Normalize(new() { Race = race, Sex = l.Sex, SkinId = l.Look[0], FaceId = l.Look[1], HairStyleId = l.Look[2], HairColorId = l.Look[3], FacialHairId = l.Look[4] }); try { return Ask(l.Race); } catch (KeyNotFoundException) { return Ask(Seen(l.Race)); } }
@@ -73,10 +73,10 @@ public static class Cast
     public static CharacterInstance Hero(Life l, string[] worn)
     {
         AppearanceReference Ask(string race) => looks.Normalize(new() { Race = race, Sex = l.Sex, SkinId = l.Look[0], FaceId = l.Look[1], HairStyleId = l.Look[2], HairColorId = l.Look[3], FacialHairId = l.Look[4] }); var look = Ask(l.Race); string Id(string race) => $"models/heroes/{race.ToLowerInvariant().Replace(' ', '-')}-{l.Sex.ToLowerInvariant()}"; string id = Id(l.Race); if (heroes.Find(id) is null) { id = Id(Seen(l.Race)); look = Ask(Seen(l.Race)); }
-        /* One body is dressed out of one chest: the sets of the campaign are all in theirs. */ var chest = sets is { } s && worn.Count(s.HasItem) > worn.Count(gear.HasItem) ? s : gear; return Ready(Body(heroes, id).Instantiate("natural", chest, [.. worn.Where(chest.HasItem)], looks, look, preview: true));
+        /* One body is dressed out of one chest: the sets of the campaign are all in theirs. */ var chest = sets is { } s && worn.Count(s.HasItem) > worn.Count(gear.HasItem) ? s : gear; /* Two weapons that both belong into the right hand: the second one goes into the left. */ string? left = l.Worn.TryGetValue(Slot.Off, out var o) && o.Base.Weapon && Slots.Of(o.Base.slot) == Slot.Main ? "item-" + o.Id : null; var made = Body(heroes, id).Instantiate("natural", chest, [.. worn.Where(w => chest.HasItem(w) && w != left)], looks, look, preview: true); if (left is not null && From(left) is { } from && from.FloorAsset(left) is { } blade && made.Root.FindChild("Attachment_2", true, false) is { } hand) { var n = from.Model(blade); n.Name = "held2"; n.SetMeta("gear_slot", "OffHand"); hand.AddChild(n); VanillaWorldMaterials.Apply(n, true); } return Ready(made);
     }
     /// <summary>A weapon by itself, to lie on the ground.</summary>
-    public static Node3D? Held(string id) { if (gear.FloorAsset(id) is not { } asset) return null; var n = gear.Model(asset); VanillaWorldMaterials.Apply(n, true); return n; }
+    public static Node3D? Held(string id) { if (From(id) is not { } chest || chest.FloorAsset(id) is not { } asset) return null; var n = chest.Model(asset); VanillaWorldMaterials.Apply(n, true); return n; }
     public static bool Known(int display) => creatures.Any(p => p.Find($"models/vanilla/creature/{display}") is not null);
     static readonly Dictionary<string, Task<PackCharacter>> coming = []; static readonly HashSet<string> broken = []; public static int Coming => coming.Count;
     /// <summary>Whether a body is ready to be put into the world. If not, it is made in the background, so that nobody who comes into view holds up the picture. At most `most` at once.</summary>

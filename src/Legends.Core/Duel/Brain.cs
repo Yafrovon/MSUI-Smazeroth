@@ -42,12 +42,12 @@ public sealed class Brain(Duelist me, float skill, int seed)
 
         // ───────────── attacking ─────────────
         if (foe.Now is Act.Down or Act.Rising or Act.Out) { if (Chance(.05f)) reach = Between(-.4f, 1.2f); return; } bool open = foe.Now is Act.Dazed || foe.Now == Act.Attack && foe.Blow is { } fb && foe.Clock > fb.Lead + .05f || foe.Now == Act.Super && foe.Run is { } fr && fr.Clock > fr.What.Strokes[^1].T; if (open) urge += .8f;
-        if (foe.Now == Act.Flying && foe.High > .3f && far < 4.2f) { Do(me.Kit.Caster ? Chance(.5f) ? "LLL" : "LLH" : Chance(.5f) ? "LLLH" : "LLL"); return; }
+        if (foe.Now == Act.Flying && foe.High > .3f && far < 4.2f) { Do(me.Kit.Caster ? Chance(.4f) ? "LLL" : Chance(.5f) ? "LLH" : "LLLL" : Chance(.4f) ? "LLLH" : Chance(.5f) ? "LLLL" : "LLL"); return; }
         if (me.Meter >= 100 && (open || far > 5.5f || foe.Idle > .7f) && Best(far, open) is { } big && Chance((open ? .30f : .010f) + (me.Meter > 280 ? .02f : 0) + (foe.Idle > .7f ? .05f : 0))) { me.Press(big); wait = .1f; return; } if (urge < .28f && !Chance(.05f)) return;
         if (far < 2.5f && (foe.Guarding && foe.GuardFor > .2f || Chance(.10f)) && Chance(.45f)) { me.Press("G"); urge = -.1f; return; }
-        if (far < 4.0f) { string[] near = me.Kit.Caster ? ["LH", "LLH", "S", "HH", "LLL", "LLLH", "H"] : ["LLL", "LH", "LLH", "LLLH", "HH", "LLL", "LH", "S", "LLLH"]; Do(near[dice.Next(near.Length)]); urge = Between(-.45f, .1f) + .1f * skill; return; }
-        if (me.Kit.Caster) { if (far > 4) { string[] afar = ["LLL", "LLL", "LLLH", "T", "L", "LL", "LH", "M"]; Do(afar[dice.Next(afar.Length)]); urge = Between(-.5f, .05f) + .1f * skill; } }
-        else if (far < 17) { float p = dice.NextSingle(); if (p < .26f) Do(Chance(.6f) ? "MLLL" : "MLH"); else if (p < .42f) Do("T"); else if (p < .5f && me.Class is "Shaman" or "Paladin" && far < 9) Do("H" + (Chance(.5f) ? "H" : "")); else if (p < .58f) { me.Wish = way; me.Press("J"); plan = ""; } else reach = Between(-.6f, .4f); urge = Between(-.3f, .15f); }
+        if (far < 4.0f) { string[] near = me.Kit.Caster ? ["LH", "LLH", "S", "HH", "LLL", "LLLH", "H", "LHH", "LLHH", "HL"] : ["LLL", "LH", "LLH", "LLLH", "HH", "LLL", "LHH", "S", "LLLH", "LLLL", "LLHH", "HL", "HHH"]; Do(near[dice.Next(near.Length)]); urge = Between(-.45f, .1f) + .1f * skill; return; }
+        if (me.Kit.Caster) { if (far > 4) { string[] afar = ["LLL", "LLL", "LLLH", "T", "L", "LL", "LHH", "LLLL", "M"]; Do(afar[dice.Next(afar.Length)]); urge = Between(-.5f, .05f) + .1f * skill; } }
+        else if (far < 17) { float p = dice.NextSingle(); if (p < .26f) Do(Chance(.6f) ? "MLLL" : "MLH"); else if (p < .42f) Do("T"); else if (p < .5f && me.Class is "Shaman" or "Paladin" or "Druid" && far < 9) Do("H" + (Chance(.5f) ? "H" : "")); else if (p < .58f) { me.Wish = way; me.Press("J"); plan = ""; } else reach = Between(-.6f, .4f); urge = Between(-.3f, .15f); }
     }
     float fled; Vector2 flight;
     /// <summary>Out of the dangerous places on the floor, to the nearest one that stays free. Over a wave it jumps, and when there is no time left it rolls.</summary>
