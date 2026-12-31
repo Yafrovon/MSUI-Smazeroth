@@ -43,7 +43,7 @@ public partial class Game : Node
         float? ground = Floor(here + Vector3.Up * 2, 12) ?? Floor(here + Vector3.Up * 14, 40) ?? Floor(here + Vector3.Up * 400, 900); if (ground is { } y) Me.Put(new(here.X, y + .05f, here.Z)); Land.PrioritizeSpawn = false; GD.Print($"[world] ready after {waited:F1} s"); }
     public async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); public async Task Physics() => await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
     public async Task Sleep(double s) { double end = Clock + s; while (Clock < end) await Frame(); }
-    async Task Lift(float t) { await Fade(0, t); } public async Task Fade(float to, float t) { if (Backstage) return; var tw = CreateTween().SetIgnoreTimeScale(); tw.TweenProperty(curtain, "modulate:a", to, t); await ToSignal(tw, Tween.SignalName.Finished); }
+    async Task Lift(float t) { await Fade(0, t); } public async Task Fade(float to, float t) { /* Backstage the curtain must not fall, but it may always rise: the title asks for that while its fight is still being loaded. */ if (Backstage && to > 0) return; var tw = CreateTween().SetIgnoreTimeScale(); tw.TweenProperty(curtain, "modulate:a", to, t); await ToSignal(tw, Tween.SignalName.Finished); }
 
     // ───────────── looks ─────────────
     /// <summary>Two looks: sharp, or like a PlayStation game with 270 lines and few colours. The writing over the picture stays sharp in both.</summary>
