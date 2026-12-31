@@ -30,5 +30,5 @@ public partial class Game
     }
     /// <summary>The menu holds the world. Called by it when it opens and when it closes.</summary>
     public void Hold(bool on) { Paused = on; Capture(!on && Me is not null); }
-    public override void _Notification(int what) { if (what == NotificationApplicationFocusOut && Match is not null && !Main.Trying) { if (!Menu.Open && Match.Hands.Any(h => h is not null)) Rest_(); return; } if (what == NotificationApplicationFocusOut && Ready && !Menu.Open && !Main.Trying) Menu.Show(""); if (what == NotificationWMCloseRequest) Keep(); }
+    public override void _Notification(int what) { if (what == NotificationApplicationFocusOut && Match is not null && !Main.Trying) { if (!Menu.Open && Match.Hands.Any(h => h is not null)) Rest_(); return; } if (what == NotificationApplicationFocusOut && Ready && !leaving && !Menu.Open && !Main.Trying) Menu.Show(""); if (what == NotificationWMCloseRequest) Keep(); }
 }

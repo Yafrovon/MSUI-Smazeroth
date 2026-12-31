@@ -43,7 +43,8 @@ public sealed partial class Moment(string cls, string name, float time, string c
     public bool Nth(int n) => beat != before && beat % n == 0; int beat, before; public void Shake(float a) { if (ring is { } g) g.Shake(a * .75f); else shake = Math.Max(shake, a); } /// <summary>In a fight only a blow that lands slows the time, and that is for the fight to say.</summary>
     public void Slowly(float time, float pace = .22f) { if (ring is not null) return; slowLeft = time; Slow = pace; }
     public void Say(string what, float louder = 0) { string who = $"voice/{Who.Race}-{Who.Sex}/".ToLowerInvariant().Replace(' ', '-'); /* Not every people has a great shout. */ Sounds.Play(Sounds.Has(who + what) ? who + what : who + "attack", Body, louder); } public void Sound(string key, float louder = 0) => Sounds.Play(key, Body, louder);
-    public void Bare(bool on = true) { if (by is { } b) { if (!loosed) b.Bare(on); return; } foreach (int k in new[] { 1, 0, 2 }) if (Me.Socket(k) is { } s) s.Visible = !on; }
+    /// <summary>Both hands are needed for something else: weapons and shield go onto the back, and with `false` into the hands again.</summary>
+    public void Bare(bool on = true) { if (by is { } b) { if (!loosed) b.Bare(on); } else Me.Stow(on); }
     /// <summary>For a while somebody else stands where the hero stood. In a fight they are back at once when it is broken off.</summary>
     public void Hide(float from, float to) { While(from, to, _ => { if (by is { } b) { if (!loosed) b.Hide_(.09f); } else Me.Visible = false; }); On(to, () => { if (by is null) Me.Visible = true; }); }
     static float Num(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);

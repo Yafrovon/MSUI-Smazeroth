@@ -14,6 +14,8 @@ A fighting game in the arenas and raids of The Burning Crusade, made of the spel
 - **A campaign of 40 to 60 bosses** with at least one from every raid and some from the dungeons. Whoever cannot move is fought as in Diablo 3: one moves around what they do. The others are two to three times as large as the hero and larger, and the camera goes back.
 - **Armour is won, tier by tier from 0 to 6,** by each class for itself. One begins in plain things. A boss gives some pieces, the last boss of an act the rest. Its strength counts in the campaign only; in a duel it is a look.
 - **Every boss wears all it has in the client:** helmet, shoulders, cape and weapons. `--try=bosses` checks each of them.
+- **Nothing that somebody carries vanishes.** During a great move weapons and shield stay in the hands; where the move needs the hands for something else, they go onto the back, to the places the client has for them, and come back afterwards (`Rig.Stow`).
+- **The menus are made for a controller first.** One cursor that nobody has to look for, one press for one thing, and a line at the bottom that says what there is to press. A page that is built anew leaves the cursor where it was (`Menu.Hand.cs`).
 - **A boss is one long fight in three parts.**
 - What was settled for the game before still counts here: strings of light and heavy that end in WoW's spells, a dodge that cancels a blow and its damage, a glow only on the last blow, a colour and a picture for every spell, voices on heavy blows, no roof or wall cut away for the camera.
 

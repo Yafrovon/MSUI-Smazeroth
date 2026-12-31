@@ -17,9 +17,18 @@ uniform int layer_count = 1;
 uniform float tiling = 8.0;
 uniform float shadow_strength = 0.45;
 
+// The mask of this chunk alone. R, G and B stand for other tilesets in every
+// chunk, so the filter must never mix two cells: that painted a thin line of a
+// wrong tileset along the edges of the chunks. UV says where in the chunk we
+// are, which keeps the cell right even on its very edge.
+vec4 chunk_mask(vec2 local, vec2 atlas_uv) {
+    vec2 cells = vec2(textureSize(alpha_atlas, 0)) / 64.0;
+    vec2 cell = round(atlas_uv * cells - local);
+    return textureLod(alpha_atlas, (cell + clamp(local, vec2(0.5 / 64.0), vec2(63.5 / 64.0))) / cells, 0.0);
+}
 void fragment() {
     vec2 tile_uv = UV * tiling;
-    vec4 mask = texture(alpha_atlas, UV2);
+    vec4 mask = chunk_mask(UV, UV2);
 
     vec3 albedo = texture(layer0, tile_uv).rgb;
     if (layer_count > 1) {

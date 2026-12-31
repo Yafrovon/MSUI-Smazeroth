@@ -23,7 +23,7 @@ public sealed partial class Fighter : Doer
     readonly MeshInstance3D shadow; bool Holds => Life.Worn.TryGetValue(Slot.Main, out var w) && w.Base.TwoHanded; bool Armoured => Life.Calling.Armor >= 3; int Sort => Life.Worn.TryGetValue(Slot.Main, out var w) ? w.Base.sub == 10 ? 10 : w.Base.TwoHanded ? 8 : 7 : 7;
     /// <summary>Remembers where the rules had it, before they go on by a step.</summary>
     public void Keep() { wasAt = Rules.Pos; wasHigh = Rules.High; wasYaw = Rules.Yaw; }
-    float hidden; public override void Hide_(float time) => hidden = time; public void Bare(bool on) { foreach (int k in new[] { 1, 0, 2 }) if (Rig.Socket(k) is { } s) s.Visible = !on; }
+    float hidden; public override void Hide_(float time) => hidden = time; public void Bare(bool on) => Rig.Stow(on);
     public Moment? Moment;
 
     // ───────────── one picture ─────────────

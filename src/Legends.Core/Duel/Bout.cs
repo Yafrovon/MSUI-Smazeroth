@@ -17,6 +17,8 @@ public sealed class Drop { public required Duelist By; public required Attack Wh
 public sealed partial class Bout
 {
     public const float Step = 1 / 60f; public readonly Duelist A, B; public Phase Phase { get; private set; } = Phase.Intro; public float Clock { get; private set; } public float Left { get; private set; } = Feel.Round; /// <summary>How long a round is, and how many one has to win.</summary>
+    /// <summary>For tests: the time is up now, and whoever has more health wins the round.</summary>
+    public void Bell() { if (Phase == Phase.Fight) Left = 0; }
     public float Long = Feel.Round; public int Goal = Feel.Wins; public int Round { get; private set; } = 1; public Duelist? Winner { get; private set; } /// <summary>Everybody but one stands still while a super begins.</summary>
     public float Hush; public Duelist? Quiet; public readonly List<Shot> Shots = []; public readonly List<Drop> Drops = []; public readonly List<(Duelist By, Run Run)> Runs = []; public Action<Event>? Heard; int ids; public bool Endless; public float Total; public int Finale = 0; public readonly List<Duelist?> Rounds = [];
     /// <summary>How long the picture wants to show the end of a round. The rules wait for it.</summary>

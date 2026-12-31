@@ -60,7 +60,7 @@ dotnet build src/Legends.Bake -c Release
 dotnet test tests/Legends.Tests
 ```
 
-The combat tests run without game data. Tests that use the older Hellfire game skip automatically when its separate data export is absent. After setup, run `.\Play.cmd --try=fightmenu` to exercise the menu, both players, a great move, pause and rematch selection. Screenshots go to `_work/shots/`.
+The combat tests run without game data. Tests that use the older Hellfire game skip automatically when its separate data export is absent. After setup, run `.\Play.cmd --try=fightmenu` to exercise the menu, both players, a great move, pause and rematch selection. `--try=menupad` goes through every page and from one fight to the next with nothing but a controller (`--keys` takes the arrows, `--part=mouse` the mouse, `--part=fights --won` the way after a victory). `--try=greats --a=Warrior` plays all ten great moves of a class and says whether any weapon or shield vanished on the way; `--try=wardrobe --stowed` shows how they hang on the back. Screenshots go to `_work/shots/`.
 
 ## Controls
 
@@ -74,6 +74,7 @@ The combat tests run without game data. Tests that use the older Hellfire game s
 | Great moves for one, two, three sections of the meter | 1, 2, 3 | Num 7, 8, 9 | RT with X, Y, B |
 | Pause | Escape | Escape | Start |
 
+- In the menus the left stick, the cross, W A S D, the arrows and the mouse all move the same cursor. A, Enter or a click chooses; B or Escape goes back. X and Y (F and G) and the shoulder buttons (Q and E) do what the line at the bottom of the page says.
 - Strings end in the class's own spells. The page "Moves and keys" lists them.
 - Guard at the last moment and the attacker staggers. A throw goes through every guard; press throw yourself to get out.
 - A dodge gets you out of nearly everything, also out of your own blow, and then that blow does nothing.

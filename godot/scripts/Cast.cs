@@ -83,9 +83,16 @@ public static class Cast
     public static bool Soon(int display, int most = 3)
     {
         // Whoever is done moves in, also when the hero has long gone elsewhere. Otherwise the finished ones would block the queue.
-        foreach (var (n, t) in coming.Where(c => c.Value.IsCompleted).ToArray()) { coming.Remove(n); if (!t.IsCompletedSuccessfully) { GD.PushWarning($"{n}: {t.Exception?.InnerException?.Message}"); broken.Add(n); } else if (bodies.ContainsKey(n)) t.Result.Dispose(); else { Mind(n); bodies[n] = t.Result; } }
+        foreach (var (n, t) in coming.Where(c => c.Value.IsCompleted).ToArray()) { coming.Remove(n); if (!t.IsCompletedSuccessfully) { GD.PushWarning($"{n}: {t.Exception?.InnerException?.Message}"); broken.Add(n); } else if (bodies.ContainsKey(n)) t.Result.Dispose(); else { if (!n.StartsWith(People_)) Mind(n); bodies[n] = t.Result; } }
         string id = $"models/vanilla/creature/{display}"; if (bodies.ContainsKey(id) || broken.Contains(id)) return true; if (coming.ContainsKey(id) || coming.Count >= most) return false; if (creatures.FirstOrDefault(p => p.Find(id) is not null) is not { } pack) return true; coming[id] = PackCharacter.PrepareCreature(pack, pack.Find(id)!); return false;
     }
+    /// <summary>The same for a boss, who has to be without the hair under the helmet, and for the body of a hero.</summary>
+    public static bool Soon(Boss b) { string id = $"models/vanilla/creature/{b.Look}"; if (!bodies.ContainsKey(id) && !coming.ContainsKey(id) && creatures.FirstOrDefault(p => p.Find(id) is not null) is { } pack) Bare(pack.Find(id)!); return Soon(b.Look); }
+    public static bool Soon(Life l)
+    {
+        string Id(string race) => $"{People_}{race.ToLowerInvariant().Replace(' ', '-')}-{l.Sex.ToLowerInvariant()}"; string id = heroes.Find(Id(l.Race)) is null ? Id(Seen(l.Race)) : Id(l.Race); if (coming.TryGetValue(id, out var t) && t.IsCompleted) Soon(-1, 0); if (bodies.ContainsKey(id) || broken.Contains(id) || heroes.Find(id) is not { } body) return true; if (!coming.ContainsKey(id) && coming.Count < 3) coming[id] = AssetPreparation.Resource(() => { var made = PackCharacter.FromPack(heroes, body); made.Prepare(); return made; }); return false;
+    }
+    const string People_ = "models/heroes/";
     /// <summary>The same question without asking for it; whoever is done in the background moves in.</summary>
     public static bool Ready_(int display) { string id = $"models/vanilla/creature/{display}"; if (coming.TryGetValue(id, out var t) && t.IsCompleted) Soon(display); return bodies.ContainsKey(id) || broken.Contains(id) || !Known(display); }
     static void Mind(string id) { order.Enqueue(id); if (order.Count > 80 && bodies.Remove(order.Dequeue(), out var old)) old.Dispose(); }

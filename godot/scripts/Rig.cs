@@ -44,6 +44,19 @@ public sealed partial class Rig : Node3D
     public bool Has(string clip) => legs.HasAnimation(clip); public string? First(IEnumerable<string> clips) => clips.FirstOrDefault(Has); public float Long(string clip) => (float)legs.GetAnimation(clip).Length; public Skeleton3D Bones => bones;
     public Node3D? Socket(int id) => sockets.TryGetValue(id, out var n) ? n : sockets[id] = Model.FindChild("Attachment_" + id, true, false) as Node3D; readonly Dictionary<int, Node3D?> sockets = [];
 
+    // ───────────── what one carries ─────────────
+    /// <summary>The places of the client for what is not in the hands: the main weapon, the one of the left hand, and the shield.</summary>
+    static readonly (int Hand, int Back)[] rests = [(1, 26), (2, 27), (0, 28)]; readonly List<(Node3D What, Node3D From)> stowed = []; public bool Stowed => stowed.Count > 0;
+    static IEnumerable<Node3D> Carried(Node3D at) => at.GetChildren().OfType<Node3D>().Where(n => n.HasMeta("gear_slot"));
+    /// <summary>Puts weapons and shield onto the back, or into the hands again. Whoever needs their hands for something else puts away what they carry; it does not vanish.</summary>
+    public void Stow(bool on)
+    {
+        if (!on) { foreach (var (what, from) in stowed) if (IsInstanceValid(what) && IsInstanceValid(from) && what.GetParent() != from) what.Reparent(from, false); stowed.Clear(); return; }
+        if (Stowed) return; foreach (var (hand, back) in rests) if (Socket(hand) is { } from && Socket(back) is { } to) foreach (var what in Carried(from).ToArray()) { stowed.Add((what, from)); what.Reparent(to, false); }
+    }
+    /// <summary>What is carried and cannot be seen although the body can. Should be nothing at any time. For tests.</summary>
+    public string[] Lost() => !IsVisibleInTree() ? [] : [.. rests.SelectMany(r => new[] { r.Hand, r.Back }).Select(Socket).OfType<Node3D>().SelectMany(Carried).Where(n => !n.IsVisibleInTree()).Select(n => n.GetMeta("gear_slot").AsString())]; public int Carries => rests.SelectMany(r => new[] { r.Hand, r.Back }).Select(Socket).OfType<Node3D>().Sum(s => Carried(s).Count());
+
     // ───────────── legs ─────────────
     /// <summary>Lets the feet go one way while the body looks another. `way` is the direction of walking, or nothing for standing. Says whether the feet have to step backwards for it.</summary>
     public bool Walk(float? way)
