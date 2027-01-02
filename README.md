@@ -2,6 +2,13 @@
 
 Smazeroth is a local fighting game for one or two players, built from the arenas, raids, heroes and spells of your own Burning Crusade client. All nine classes are in it, each with ten great moves and its own strings of blows. Fight each other in twelve arenas, or go through a campaign of 56 bosses, from the Deadmines to the Sunwell, and win the armour of tiers 0 to 6.
 
+## Screenshots
+
+| Nagrand Arena · Mage vs. Shaman | Molten Core · Warrior vs. Ragnaros |
+| --- | --- |
+| [![A golden dragon breathes fire across Nagrand Arena as the Mage’s combo counter reaches seven hits.](docs/screenshots/nagrand-duel.png)](docs/screenshots/nagrand-duel.png) | [![Ragnaros raises his hammer while a red arc on the ground surrounds the Warrior.](docs/screenshots/ragnaros.png)](docs/screenshots/ragnaros.png) |
+| **Chain your attacks.** The Mage catches the Shaman with *The dragon behind me*. The counter on the left tracks hits and damage. | **Watch the floor.** The red arc shows where the hammer will land. Dodge clear, then move back in to break the boss’s stance. |
+
 ## Build and play on Windows
 
 You need your own **World of Warcraft: The Burning Crusade 2.4.3** installation with its original `Data` folder and MPQ archives. Setup reads that folder and writes to `_work/` in this checkout. No server, account, database export or sibling project is needed for the arena.
